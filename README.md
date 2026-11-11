@@ -1,7 +1,6 @@
-<<<<<<< HEAD
-# EduControl
+# Sistema de Gerenciamento de Clínica Médica
 
-API Java 17 / Spring Boot para alunos e refeitorios.
+Aplicação Java 17 com Spring Boot, Spring MVC, Spring Data JPA e H2. O sistema inclui login, painel web, cadastro de pacientes e médicos, pesquisa de pacientes e agenda de consultas. Os módulos escolares que já existiam no projeto continuam disponíveis.
 
 ## Executar
 
@@ -11,186 +10,44 @@ No PowerShell, na pasta do projeto:
 .\mvnw.cmd spring-boot:run
 ```
 
-A API atende em `http://localhost:8081`. Verifique `GET /health`.
-O Maven baixa as dependencias na primeira execucao e precisa de internet.
-O banco H2 fica em memoria: os dados sao apagados ao encerrar a aplicacao.
+Abra [http://localhost:8081](http://localhost:8081). O banco H2 fica em memória e é recriado ao iniciar a aplicação.
 
-## Rotas
+## Acesso de demonstração
 
-| Operacao | Alunos | Refeitorios |
+- Usuário: `admin`
+- Senha: `Clinica@2026`
+
+Há também os usuários `recepcao` e `coordenacao`, com a mesma senha de demonstração. Troque credenciais e a chave de criptografia antes de usar dados reais.
+
+## API da clínica
+
+Faça login por `POST /api/auth/login` com JSON `{"username":"admin","password":"Clinica@2026"}`. A sessão é mantida por cookie HttpOnly. Para operações que alteram dados, envie o `csrfToken` da resposta no cabeçalho `X-CSRF-TOKEN`.
+
+| Método | Rota | Ação |
 | --- | --- | --- |
-| Listar (GET) | /students | /cafeteria |
-| Consultar (GET) | /students/{id} | /cafeteria/{id} |
-| Cadastrar (POST) | /students | /cafeteria |
-| Atualizar (PUT) | /students/{id} | /cafeteria/{id} |
-| Excluir (DELETE) | /students/{id} | /cafeteria/{id} |
+| GET | `/api/auth/me` | Usuário autenticado |
+| POST | `/api/auth/logout` | Encerrar sessão |
+| GET | `/api/patients?q=ana` | Listar e pesquisar pacientes |
+| POST / PUT / DELETE | `/api/patients[/{id}]` | Gerenciar pacientes |
+| GET | `/api/physicians` | Listar médicos |
+| POST / PUT / DELETE | `/api/physicians[/{id}]` | Gerenciar médicos |
+| GET | `/api/appointments` | Listar consultas em ordem de data e horário |
+| POST / PUT / DELETE | `/api/appointments[/{id}]` | Gerenciar consultas |
 
-Envie `Content-Type: application/json`. O PUT substitui todos os campos editaveis.
-O UUID e gerado pelo servidor; nao e necessario envia-lo no cadastro.
+Todos os endpoints da clínica exigem login, exceto `POST /api/auth/login`. Alterações exigem token CSRF. CRM é único; o mesmo médico não pode ter duas consultas no mesmo horário. Paciente ou médico com consulta vinculada não pode ser excluído.
 
-Aluno:
+## Proteção de dados
 
-```json
-{"name":"Ana","registration":"001","classroom":"1A","turn":"MORNING"}
-```
+As senhas são armazenadas com PBKDF2-HMAC-SHA256 e salt individual. Dados pessoais dos pacientes são criptografados com AES-GCM ao salvar. Defina `CLINIC_DATA_KEY` com uma chave longa e secreta fora do código; a chave padrão existe apenas para desenvolvimento. Em produção, use HTTPS e configure `SESSION_COOKIE_SECURE=true`. Os registros iniciais são fictícios.
 
-Nome, matricula e turno sao obrigatorios. A matricula e unica.
-Turnos aceitos: `MORNING` e `AFTERNOON`.
-Nome e matricula sao salvos sem espacos nas extremidades. Nome, matricula e
-turma aceitam ate 255 caracteres. A turma e opcional.
+## Banco, DER e documentação
 
-Refeitorio:
+- `clinica_medica.sql`: criação e população do banco PostgreSQL, com três registros por tabela.
+- `DER_Clinica_Medica.mmd`: diagrama ER em Mermaid.
+- `documentacao.md`: requisitos, regras de negócio e instruções do sistema.
 
-```json
-{"name":"Central","location":"Bloco A","openingTime":"07:00","closingTime":"18:00","active":true}
-```
+O arquivo `src/main/resources/data.sql` também popula o H2 local, incluindo tabelas dos módulos que já existiam no projeto.
 
-Nome e obrigatorio. Horarios, quando informados, devem ser horarios validos, como `07:00`.
-Tambem sao aceitos segundos (por exemplo, `07:00:30`). O fechamento pode ocorrer
-no dia seguinte (por exemplo, abertura `22:00` e fechamento `06:00`). Nome e
-localizacao aceitam ate 255 caracteres. Localizacao e horarios sao opcionais;
-`active` assume `false` quando omitido.
-Respostas: 201 no cadastro, 204 na exclusao, 400 para dados invalidos,
-404 para UUID inexistente e 409 para conflito de integridade (como matricula duplicada).
-Erros retornam JSON `application/problem+json`, com `status` e `detail`.
-Um PUT com campos opcionais omitidos remove os valores anteriores desses campos.
-IDs enviados no corpo nao substituem o ID da URL no PUT e sao ignorados no POST.
+## APIs existentes
 
-Exemplo de cadastro no PowerShell:
-
-```powershell
-$aluno = @{ name = 'Ana'; registration = '001'; classroom = '1A'; turn = 'MORNING' } | ConvertTo-Json
-Invoke-RestMethod -Method Post -Uri http://localhost:8081/students -ContentType 'application/json' -Body $aluno
-Invoke-RestMethod -Uri http://localhost:8081/students
-```
-
-## Testes
-
-```powershell
-.\mvnw.cmd clean verify
-```
-
-Os testes de integracao exercitam as rotas com Spring MVC e persistencia H2,
-incluindo CRUD, campos obrigatorios, limites de tamanho, JSON/UUID invalidos,
-matriculas duplicadas e preservacao dos dados quando uma atualizacao e rejeitada.
-Cada contexto de teste usa um banco H2 em memoria independente.
-O comando tambem gera `target/demo-0.0.1-SNAPSHOT.jar`, que pode ser executado com:
-
-```powershell
-java -jar target/demo-0.0.1-SNAPSHOT.jar
-```
-=======
-# Edu-Control
-
-Edu-Control is a personal project developed with **Java and Spring Boot** to manage student access to a school cafeteria.
-
-The system is designed to register students, organize them by school period, and control cafeteria entry and exit.
-
-## Technologies
-
-- Java
-- Spring Boot
-- Spring Web
-- Spring Data JPA
-- PostgreSQL
-- Hibernate
-- Maven
-- Lombok
-- Git / GitHub
-
-## Architecture
-
-The project follows a layered structure:
-
-```text
-Controller
-   ↓
-Service
-   ↓
-Repository
-   ↓
-Database
-```
-
-## Main Features
-
-- Student registration
-- Student search
-- Organization by school period
-- Cafeteria entry and exit control
-- Access history
-- Prevention of duplicate entries
-
-## Current API
-
-```http
-GET /students
-```
-
-Returns all students.
-
-```http
-GET /students/{id}
-```
-
-Returns a student by UUID.
-
-## Planned Endpoints
-
-```http
-POST /students
-PUT /students/{id}
-DELETE /students/{id}
-
-POST /cafeteria/entry/{registration}
-POST /cafeteria/exit/{registration}
-GET /cafeteria/history
-```
-
-## Database
-
-The project uses **PostgreSQL** with Spring Data JPA.
-
-Student data includes information such as:
-
-```text
-id
-name
-registration
-classroom
-period
-```
-
-Each student will also be able to have multiple cafeteria access records.
-
-## Current Status
-
-The project is under development.
-
-Current focus:
-
-- Student entity
-- Student repository
-- Student controller
-- PostgreSQL integration
-
-Next steps:
-
-- Complete Student CRUD
-- Add Service layer
-- Implement cafeteria entry and exit
-- Add validations and error handling
-- Create access history
-
-## Learning Goals
-
-This project is being developed to improve my knowledge of:
-
-- Java
-- Spring Boot
-- REST APIs
-- JPA
-- PostgreSQL
-- Layered architecture
-- Git and GitHub
->>>>>>> ccddd85362b496072075cf2db4fb4a6d2a369f12
+Os módulos de alunos e refeitórios continuam disponíveis em `/students` e `/cafeteria`. O health check fica em `GET /health`.

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0d3b35"><title>Clínica — Gestão de atendimentos</title>
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body>
+  <main id="login-screen" class="login-screen">
+    <section class="login-card">
+      <div class="brand-mark">+</div><p class="eyebrow">GESTÃO DE SAÚDE</p>
+      <h1>Bem-vindo à clínica</h1><p class="muted">Entre para acessar pacientes, equipe médica e consultas.</p>
+      <form id="login-form" class="form-stack">
+        <label>Usuário<input name="username" autocomplete="username" required value="admin"></label>
+        <label>Senha<input name="password" type="password" autocomplete="current-password" required></label>
+        <p id="login-error" class="error" role="alert"></p><button class="button primary">Entrar</button>
+      </form>
+      <p class="hint">Acesso inicial: <strong>admin</strong> / <strong>Clinica@2026</strong></p>
+    </section>
+  </main>
+
+  <div id="app" class="app-shell hidden">
+    <aside class="sidebar">
+      <a class="brand" href="#inicio"><span class="brand-mark small">+</span><span>Clínica<span class="brand-sub">PAINEL DE GESTÃO</span></span></a>
+      <p class="nav-label">MENU PRINCIPAL</p>
+      <nav id="navigation">
+        <button data-view="inicio" class="nav-item active">◫ <span>Visão geral</span></button>
+        <button data-view="pacientes" class="nav-item">♡ <span>Pacientes</span></button>
+        <button data-view="medicos" class="nav-item">✚ <span>Médicos</span></button>
+        <button data-view="consultas" class="nav-item">▦ <span>Consultas</span></button>
+      </nav>
+      <div class="sidebar-bottom"><div class="user-badge"><span class="avatar">U</span><span><b id="user-name">Usuário</b><small>Equipe da clínica</small></span></div><button id="logout" class="logout">↪ <span>Sair do sistema</span></button></div>
+    </aside>
+    <section class="main-area">
+      <header class="topbar"><div><span class="eyebrow">SISTEMA DE GERENCIAMENTO</span><h2 id="page-title">Visão geral</h2></div><div class="today" id="today"></div></header>
+      <main id="content" class="content"></main>
+      <div id="toast" class="toast" role="status"></div>
+    </section>
+  </div>
+  <script src="/app.js" defer></script>
+</body>
+</html>

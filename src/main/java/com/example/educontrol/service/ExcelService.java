@@ -22,15 +22,15 @@ import org.springframework.web.server.ResponseStatusException;
 
 import com.example.educontrol.Entities.ImportacaoExcel;
 import com.example.educontrol.repositories.ExcelRepository;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.json.JsonMapper;
 
 @Service
 public class ExcelService {
-    private final ObjectMapper objectMapper;
+    private final JsonMapper objectMapper;
     private final ExcelRepository repository;
 
-    public ExcelService(ObjectMapper objectMapper, ExcelRepository repository) {
+    public ExcelService(JsonMapper objectMapper, ExcelRepository repository) {
         this.objectMapper = objectMapper;
         this.repository = repository;
     }
@@ -88,7 +88,7 @@ public class ExcelService {
             }
             try {
                 return objectMapper.writeValueAsString(resultado);
-            } catch (JsonProcessingException exception) {
+            } catch (JacksonException exception) {
                 throw new IOException("Nao foi possivel converter a planilha para JSON", exception);
             }
         }
