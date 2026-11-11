@@ -1,6 +1,7 @@
 package com.example.educontrol.student;
 
 import java.util.UUID;
+import java.time.LocalDate;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -38,4 +39,14 @@ public class Student {
     @Enumerated(EnumType.STRING)
     @Column(name = "turn", nullable = false)
     private Period turn;
+
+    private LocalDate birthDate;
+    @Column(length = 160)
+    private String guardian;
+    @Column(length = 40)
+    private String contactPhone;
+    @Column(length = 500)
+    private String foodRestrictions;
+    @Column(nullable = false)
+    private boolean active = true;
 }

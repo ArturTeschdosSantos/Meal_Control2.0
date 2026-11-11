@@ -3,6 +3,7 @@ package com.example.educontrol.Controllers;
 import java.io.IOException;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.context.annotation.Profile;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -15,6 +16,7 @@ import com.example.educontrol.Entities.ImportacaoExcel;
 import com.example.educontrol.service.ExcelService;
 
 @RestController
+@Profile("legacy")
 @RequestMapping("/excel")
 public class ExcelController {
     private final ExcelService service;

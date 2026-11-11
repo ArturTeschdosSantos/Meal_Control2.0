@@ -1,43 +1,44 @@
-# Sistema de Gerenciamento de Clínica Médica
+# EduControl — especificação implementada
 
-## Objetivo
+## Objetivo e usuários
 
-Organizar o cadastro de pacientes e médicos e o agendamento de consultas, reduzindo duplicidades e facilitando o acompanhamento dos atendimentos.
+O EduControl substitui listas de papel por uma rotina digital de presença e alimentação escolar, com consultas, relatórios, exportação e controle de acesso. Os perfis são **Administrador**, **Professor** e **Merendeira / equipe da alimentação**.
 
-## Usuários
+## Rotas
 
-Equipe de recepção, coordenação médica e administração da clínica. O sistema exige autenticação antes de liberar os recursos de gerenciamento.
+`/` Dashboard · `/alunos` · `/presenca` · `/alimentacao` · `/refeicao-rapida` · `/relatorios` · `/exportar` · `/admin/usuarios` · `/configuracoes`.
 
 ## Requisitos funcionais
 
-- **RF01:** autenticar usuário e senha e informar falha sem revelar qual credencial está incorreta.
-- **RF02:** cadastrar, listar, alterar e excluir pacientes sem consultas vinculadas.
-- **RF03:** pesquisar pacientes por parte do nome.
-- **RF04:** cadastrar, listar, alterar e excluir médicos sem consultas vinculadas; CRM é único.
-- **RF05:** cadastrar, listar, alterar e excluir consultas, associando paciente, médico, data e horário.
-- **RF06:** exibir consultas em ordem cronológica e impedir dois atendimentos do mesmo médico no mesmo horário.
-- **RF07:** apresentar o usuário autenticado, navegação entre módulos e opção de encerrar a sessão.
+- RF01 Login obrigatório, validação de credenciais e mensagem genérica para falha.
+- RF02 Dashboard com contagens diárias, percentual de presença, refeições e turmas sem chamada.
+- RF03 Cadastro, busca, edição, filtros, histórico e inativação de alunos.
+- RF04 Chamada diária por turma com estados presente, ausente ou justificado, observação e marcação em massa.
+- RF05 Planejamento de cardápio e quantidade, registro de refeições e cálculo de sobras.
+- RF06 Registro rápido por matrícula ou nome, com validação e desfazer.
+- RF07 Relatórios por período, turma, aluno e refeição; frequência, faltas, justificativas e totais de alimentação.
+- RF08 Exportação CSV e Excel com filtros e trilha de auditoria.
+- RF09 Administração de contas, perfis e turmas; configurações escolares e auditoria recente.
 
-## Regras de negócio e segurança
+## Regras de negócio
 
-- Usuários, pacientes, médicos e consultas têm pelo menos três registros de demonstração.
-- Senhas são armazenadas como derivação PBKDF2-HMAC-SHA256 com salt individual e não em texto simples. Credenciais incorretas retornam a mesma mensagem.
-- Nome, nascimento, telefone, e-mail e observações dos pacientes cadastrados/alterados pelo sistema são criptografados com AES-GCM antes da gravação. A chave é lida de `CLINIC_DATA_KEY`; a chave incluída por padrão serve somente para desenvolvimento. A busca por nome filtra os dados já descriptografados na aplicação, após a autenticação. Os registros SQL pré-carregados são fictícios e servem apenas para demonstração.
-- Os endpoints `/api/**` exigem sessão; requisições que alteram dados exigem token CSRF associado à sessão.
-- Cookie de sessão é HttpOnly e SameSite=Lax. Em produção, usar HTTPS, chave de sessão segura e banco gerenciado com criptografia e backups protegidos.
-- Pacientes e médicos referenciados por consultas não podem ser excluídos antes de resolver os vínculos.
-- Dados de demonstração não são dados reais de pacientes.
+- A matrícula do aluno é única. Aluno que saiu é inativado e nunca excluído; o histórico fica preservado.
+- Existe uma chamada por turma e data. Novo salvamento substitui os registros anteriores e guarda quem alterou.
+- Professor só consulta e registra as turmas vinculadas à conta. Somente Administrador edita chamadas em datas passadas.
+- Refeição só pode ser registrada para aluno ativo com presença salva. Não se duplica aluno, data e tipo de refeição.
+- Restrições alimentares aparecem nas telas da alimentação. Refeições guardam origem, horário e usuário responsável.
+- Somente Administrador gerencia usuários e configurações, e deve existir sempre ao menos um Administrador ativo.
+- Auditoria registra usuário, instante, ação, área e detalhes para chamadas, alimentação, usuários, configurações e exportações.
+- Relatórios e arquivos respeitam as turmas autorizadas ao perfil.
 
-## Modelo de dados
+## Dados e segurança
 
-O DER está em `DER_Clinica_Medica.mmd`; a criação e população do banco está em `clinica_medica.sql`.
+Entidades centrais: Aluno, Presença, Refeição e Usuário. Chamada, Plano de Refeição, Configuração e Auditoria são tabelas auxiliares necessárias às regras de unicidade, cardápio, ajustes e rastreabilidade. Credenciais usam PBKDF2-HMAC-SHA256 com salt individual; o navegador recebe cookie HttpOnly e operações de escrita exigem token CSRF. Dados de demonstração são fictícios. Em produção, use HTTPS, banco persistente, segredo de sessão protegido e política de retenção para dados de menores.
+
+## Fluxo diário
+
+Professor seleciona turma/data, marca exceções e salva a chamada. No horário da merenda, cozinha planeja cardápio/quantidade e registra a refeição pela lista ou pelo balcão rápido. A coordenação consulta relatórios e exporta somente os dados necessários.
 
 ## Execução local
 
-Execute `mvnw.cmd spring-boot:run` (Windows) ou `./mvnw spring-boot:run` (Linux/macOS) e abra `http://localhost:8081/`.
-
-Usuário de demonstração: `admin`
-
-Senha: `Clinica@2026`
-
-O projeto usa H2 em memória por padrão. Para outro banco, configure `DB_URL` e `DB_PASSWORD`, ajuste o driver se necessário e use o script PostgreSQL. Em produção, habilite cookie seguro por HTTPS (`SESSION_COOKIE_SECURE=true`), configure TLS, armazenamento criptografado e gestão própria de usuários. Troque as credenciais de demonstração antes de qualquer implantação.
+`mvnw.cmd spring-boot:run` no Windows; depois abrir `http://localhost:8081`. H2 em memória é reiniciado a cada execução. Acesso demo: `admin`, `professor` ou `merendeira`; senha `EduControl@2026`.

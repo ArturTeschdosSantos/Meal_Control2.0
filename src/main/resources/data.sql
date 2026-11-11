@@ -1,7 +1,7 @@
-INSERT INTO clinic_users (username, display_name, password_hash) VALUES
-('admin', 'Administrador da Clínica', 'pbkdf2$210000$26810e3f1fc16c1b4229d4042e9373f1$0d5c5e7731d6a840f8c419ed0f384122b5ea962d160532a3a38c33572c18d7c9'),
-('recepcao', 'Equipe de Recepção', 'pbkdf2$210000$2a3ce086ff30768c91aa672ae8ab073d$f0c719e63350f6d633ad8627a39b8f9f2d557bc22d70cb57de1b0bfbf47ced72'),
-('coordenacao', 'Coordenação Médica', 'pbkdf2$210000$435ea8c2acbe255e678a708adc2ff2c4$f91e13c9d2026b538de9854fc9d45e7e20a70452817d99068fc3816789146370');
+INSERT INTO clinic_users (username, display_name, email, role, classrooms, active, password_hash) VALUES
+('admin', 'Administradora EduControl', 'admin@educontrol.local', 'ADMIN', '', TRUE, 'pbkdf2$210000$dbaa2b829deb74d4424ce9203b23cf29$20e2d20d4f8ac1f0f3249b2881d2f41a390e9364ec836e8da3a0452ec16eeb57'),
+('professor', 'Professora Ana', 'professor@educontrol.local', 'TEACHER', 'A1,B1', TRUE, 'pbkdf2$210000$350f9551e80e5bdcf9fee08d82e6c26e$97d6411696e0e32102b3106b793651cb8761bc3e1bbda67e635941e00a5eeed1'),
+('merendeira', 'Equipe da Cozinha', 'cozinha@educontrol.local', 'KITCHEN', '', TRUE, 'pbkdf2$210000$4c849df3c76a99fa65ab2b84264c2c15$6f4b2fb111a984bb5664da053e826d45ebcc1bc600cf2f10ad8f7d67e41297b3');
 
 INSERT INTO patients (id, name, birth_date, phone, email, notes) VALUES
 ('10000000-0000-0000-0000-000000000001', 'Ana Souza', '1988-05-12', '(11) 99999-1001', 'ana@example.com', NULL),
@@ -19,10 +19,10 @@ INSERT INTO appointments (id, patient_id, physician_id, appointment_date, appoin
 ('30000000-0000-0000-0000-000000000003', '10000000-0000-0000-0000-000000000003', '20000000-0000-0000-0000-000000000003', '2026-12-02', '11:00:00', 'AGENDADA', NULL);
 
 -- Também deixa os recursos escolares existentes com dados mínimos de demonstração.
-INSERT INTO students (id, name, registration, classroom, turn) VALUES
-('40000000-0000-0000-0000-000000000001', 'Estudante Um', 'DEMO-001', 'A1', 'MORNING'),
-('40000000-0000-0000-0000-000000000002', 'Estudante Dois', 'DEMO-002', 'A2', 'AFTERNOON'),
-('40000000-0000-0000-0000-000000000003', 'Estudante Três', 'DEMO-003', 'B1', 'MORNING');
+INSERT INTO students (id, name, registration, classroom, turn, active) VALUES
+('40000000-0000-0000-0000-000000000001', 'Estudante Um', 'DEMO-001', 'A1', 'MORNING', TRUE),
+('40000000-0000-0000-0000-000000000002', 'Estudante Dois', 'DEMO-002', 'A2', 'AFTERNOON', TRUE),
+('40000000-0000-0000-0000-000000000003', 'Estudante Três', 'DEMO-003', 'B1', 'MORNING', TRUE);
 
 INSERT INTO cafeteria (id, name, location, opening_time, closing_time, active) VALUES
 ('50000000-0000-0000-0000-000000000001', 'Refeitório Central', 'Bloco A', '07:00', '18:00', TRUE),

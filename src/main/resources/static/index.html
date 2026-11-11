@@ -1,41 +1,28 @@
 <!doctype html>
 <html lang="pt-BR">
 <head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#0d3b35"><title>Clínica — Gestão de atendimentos</title>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1e5bb8"><title>EduControl — Gestão escolar</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/app.css">
 </head>
 <body>
-  <main id="login-screen" class="login-screen">
-    <section class="login-card">
-      <div class="brand-mark">+</div><p class="eyebrow">GESTÃO DE SAÚDE</p>
-      <h1>Bem-vindo à clínica</h1><p class="muted">Entre para acessar pacientes, equipe médica e consultas.</p>
-      <form id="login-form" class="form-stack">
-        <label>Usuário<input name="username" autocomplete="username" required value="admin"></label>
-        <label>Senha<input name="password" type="password" autocomplete="current-password" required></label>
-        <p id="login-error" class="error" role="alert"></p><button class="button primary">Entrar</button>
-      </form>
-      <p class="hint">Acesso inicial: <strong>admin</strong> / <strong>Clinica@2026</strong></p>
+  <main id="login" class="login-wrap">
+    <section class="login-box">
+      <div class="logo-symbol" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M13 5h6v8h8v6h-8v8h-6v-8H5v-6h8z"/></svg></div>
+      <p class="kicker">GESTÃO ESCOLAR</p><h1>EduControl</h1><p class="subtle">Presença e alimentação, com cuidado todos os dias.</p>
+      <form id="login-form"><label for="login-user">Usuário</label><input id="login-user" name="username" autocomplete="username" required><label for="login-pass">Senha</label><input id="login-pass" name="password" type="password" autocomplete="current-password" required><p id="login-error" class="field-error" role="alert"></p><button class="button blue full">Entrar</button></form>
+      <p class="login-hint">Acesso local de demonstração: <b>admin</b> · <b>EduControl@2026</b></p>
     </section>
   </main>
-
-  <div id="app" class="app-shell hidden">
-    <aside class="sidebar">
-      <a class="brand" href="#inicio"><span class="brand-mark small">+</span><span>Clínica<span class="brand-sub">PAINEL DE GESTÃO</span></span></a>
-      <p class="nav-label">MENU PRINCIPAL</p>
-      <nav id="navigation">
-        <button data-view="inicio" class="nav-item active">◫ <span>Visão geral</span></button>
-        <button data-view="pacientes" class="nav-item">♡ <span>Pacientes</span></button>
-        <button data-view="medicos" class="nav-item">✚ <span>Médicos</span></button>
-        <button data-view="consultas" class="nav-item">▦ <span>Consultas</span></button>
-      </nav>
-      <div class="sidebar-bottom"><div class="user-badge"><span class="avatar">U</span><span><b id="user-name">Usuário</b><small>Equipe da clínica</small></span></div><button id="logout" class="logout">↪ <span>Sair do sistema</span></button></div>
-    </aside>
-    <section class="main-area">
-      <header class="topbar"><div><span class="eyebrow">SISTEMA DE GERENCIAMENTO</span><h2 id="page-title">Visão geral</h2></div><div class="today" id="today"></div></header>
-      <main id="content" class="content"></main>
-      <div id="toast" class="toast" role="status"></div>
-    </section>
+  <div id="shell" class="shell hidden">
+    <aside class="sidebar"><a class="brand" href="/" data-route="/"><span class="logo-symbol small" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M13 5h6v8h8v6h-8v8h-6v-8H5v-6h8z"/></svg></span><span>EduControl<small>ROTINA ESCOLAR</small></span></a><nav id="side-nav" aria-label="Navegação principal"></nav><div class="profile"><span class="avatar" id="avatar">E</span><span><b id="user-name">Usuário</b><small id="user-role">Perfil</small></span><button id="logout" class="icon-button" aria-label="Sair do sistema" title="Sair"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3m9-9h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7"/></svg></button></div></aside>
+    <header class="mobile-head"><a class="brand" href="/" data-route="/"><span class="logo-symbol small" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M13 5h6v8h8v6h-8v8h-6v-8H5v-6h8z"/></svg></span><span>EduControl</span></a><span id="mobile-user"></span></header>
+    <main class="main"><header class="page-head"><div><p class="kicker" id="school-name">ROTINA ESCOLAR</p><h1 id="page-title">Visão geral</h1></div><time id="today"></time></header><section id="view" class="view" tabindex="-1"></section></main>
+    <nav id="bottom-nav" class="bottom-nav" aria-label="Navegação móvel"></nav>
+    <div id="more-menu" class="more-menu hidden" aria-label="Mais páginas"></div>
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
   </div>
   <script src="/app.js" defer></script>
 </body>

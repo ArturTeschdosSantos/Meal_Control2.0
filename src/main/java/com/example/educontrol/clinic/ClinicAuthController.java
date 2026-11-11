@@ -25,7 +25,7 @@ public class ClinicAuthController {
         String username = body.username() == null ? "" : body.username().trim();
         UserAccount user = users.findById(username).orElse(null);
         boolean valid = false;
-        if (user != null && body.password() != null) {
+        if (user != null && user.isActive() && body.password() != null) {
             String[] parts = user.getPasswordHash().split("\\$");
             if (parts.length == 4 && "pbkdf2".equals(parts[0])) {
                 String actual = ClinicApiConfiguration.passwordHash(body.password(), parts[2], Integer.parseInt(parts[1]));
@@ -37,17 +37,20 @@ public class ClinicAuthController {
         HttpSession oldSession = request.getSession(false);
         if (oldSession != null) oldSession.invalidate();
         HttpSession session = request.getSession(true);
-        session.setAttribute("clinicUser", user.getUsername());
-        session.setAttribute("clinicDisplayName", user.getDisplayName());
+        session.setAttribute("eduUser", user.getUsername());
+        session.setAttribute("eduDisplayName", user.getDisplayName());
+        session.setAttribute("eduRole", user.getRole());
+        session.setAttribute("eduClassrooms", user.getClassrooms() == null ? "" : user.getClassrooms());
         String token = ClinicApiConfiguration.newCsrfToken();
         session.setAttribute("csrfToken", token);
-        return Map.of("username", user.getUsername(), "name", user.getDisplayName(), "csrfToken", token);
+        return Map.of("username", user.getUsername(), "name", user.getDisplayName(), "role", user.getRole(), "csrfToken", token);
     }
 
     @GetMapping("/me")
     public Map<String, String> me(HttpSession session) {
-        return Map.of("username", (String) session.getAttribute("clinicUser"),
-                "name", (String) session.getAttribute("clinicDisplayName"),
+        return Map.of("username", (String) session.getAttribute("eduUser"),
+                "name", (String) session.getAttribute("eduDisplayName"),
+                "role", (String) session.getAttribute("eduRole"),
                 "csrfToken", (String) session.getAttribute("csrfToken"));
     }
 

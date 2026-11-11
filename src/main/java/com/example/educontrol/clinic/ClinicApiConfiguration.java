@@ -4,6 +4,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.HexFormat;
 import java.util.UUID;
+import java.security.SecureRandom;
 
 import javax.crypto.SecretKeyFactory;
 import javax.crypto.spec.PBEKeySpec;
@@ -37,12 +38,18 @@ public class ClinicApiConfiguration implements WebMvcConfigurer {
         }
     }
 
+    static String newPasswordHash(String password) {
+        byte[] salt = new byte[16]; new SecureRandom().nextBytes(salt);
+        String saltHex = HexFormat.of().formatHex(salt);
+        return "pbkdf2$210000$" + saltHex + "$" + passwordHash(password, saltHex, 210000);
+    }
+
     private static class ClinicSessionInterceptor implements HandlerInterceptor {
         @Override
         public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler)
                 throws Exception {
             HttpSession session = request.getSession(false);
-            if (session == null || session.getAttribute("clinicUser") == null) {
+            if (session == null || session.getAttribute("eduUser") == null) {
                 response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Faça login para continuar");
                 return false;
             }

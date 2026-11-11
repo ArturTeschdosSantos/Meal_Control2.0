@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.UUID;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.context.annotation.Profile;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -19,6 +20,7 @@ import com.example.educontrol.repositories.StudentRepository;
 import com.example.educontrol.student.Student;
 
 @RestController
+@Profile("legacy")
 @RequestMapping("/students")
 public class StudentController {
     private final StudentRepository repository;
