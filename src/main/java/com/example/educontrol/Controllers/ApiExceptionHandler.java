@@ -14,4 +14,5 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
                 "Os dados violam uma restricao do banco. Verifique matricula, CRM e horario do medico.");
     }
+    // classe que trata as excessões 
 }

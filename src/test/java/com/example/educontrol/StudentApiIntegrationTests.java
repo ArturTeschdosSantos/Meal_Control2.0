@@ -15,6 +15,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.context.ActiveProfiles;
 
 import com.example.educontrol.repositories.StudentRepository;
 import com.example.educontrol.student.Period;
@@ -25,7 +26,8 @@ import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest
+@SpringBootTest(properties = "spring.sql.init.mode=never")
+@ActiveProfiles("legacy")
 @AutoConfigureMockMvc
 class StudentApiIntegrationTests {
     private static final String VALID_STUDENT = """

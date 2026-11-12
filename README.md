@@ -10,7 +10,19 @@ No PowerShell, na pasta do projeto:
 .\mvnw.cmd spring-boot:run
 ```
 
+Não compile `EduControlApplication.java` diretamente com `javac`: a aplicação depende do Spring Boot e precisa das dependências configuradas pelo Maven. Para compilar e executar em uma única etapa, use o comando acima a partir da raiz do projeto.
+
 Abra `http://localhost:8081`.
+
+Se houver classes compiladas de uma versão anterior (por exemplo, erro de entidade `Cafeteria` duplicada), pare a aplicação e execute `.\mvnw.cmd clean spring-boot:run` para recompilar do zero. Na IDE, abra a pasta raiz como projeto Maven e use o JDK 17.
+
+## Testes
+
+```powershell
+.\mvnw.cmd clean verify
+```
+
+Os testes das APIs antigas ativam o perfil `legacy` e usam banco vazio. Os testes do EduControl verificam a inicialização com os dados de demonstração, login, cadastro de alunos, presença, refeições e acesso direto às páginas.
 
 ## Usuários de demonstração
 

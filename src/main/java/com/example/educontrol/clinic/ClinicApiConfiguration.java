@@ -20,9 +20,15 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 @Configuration
 public class ClinicApiConfiguration implements WebMvcConfigurer {
+    private final UserAccountRepository users;
+
+    public ClinicApiConfiguration(UserAccountRepository users) {
+        this.users = users;
+    }
+
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
-        registry.addInterceptor(new ClinicSessionInterceptor()).addPathPatterns("/api/**")
+        registry.addInterceptor(new ClinicSessionInterceptor(users)).addPathPatterns("/api/**")
                 .excludePathPatterns("/api/auth/login");
     }
 
@@ -45,6 +51,12 @@ public class ClinicApiConfiguration implements WebMvcConfigurer {
     }
 
     private static class ClinicSessionInterceptor implements HandlerInterceptor {
+        private final UserAccountRepository users;
+
+        private ClinicSessionInterceptor(UserAccountRepository users) {
+            this.users = users;
+        }
+
         @Override
         public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler)
                 throws Exception {
@@ -53,6 +65,15 @@ public class ClinicApiConfiguration implements WebMvcConfigurer {
                 response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Faça login para continuar");
                 return false;
             }
+            UserAccount user = users.findById((String) session.getAttribute("eduUser")).orElse(null);
+            if (user == null || !user.isActive()) {
+                session.invalidate();
+                response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Faça login para continuar");
+                return false;
+            }
+            session.setAttribute("eduDisplayName", user.getDisplayName());
+            session.setAttribute("eduRole", user.getRole());
+            session.setAttribute("eduClassrooms", user.getClassrooms() == null ? "" : user.getClassrooms());
             if (!HttpMethod.GET.matches(request.getMethod()) && !HttpMethod.HEAD.matches(request.getMethod())) {
                 String expected = (String) session.getAttribute("csrfToken");
                 String received = request.getHeader("X-CSRF-TOKEN");

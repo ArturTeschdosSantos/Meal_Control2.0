@@ -9,6 +9,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.context.ActiveProfiles;
 
 import com.example.educontrol.repositories.CafeteriaRepository;
 import com.example.educontrol.repositories.StudentRepository;
@@ -16,7 +17,8 @@ import com.example.educontrol.repositories.StudentRepository;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest
+@SpringBootTest(properties = "spring.sql.init.mode=never")
+@ActiveProfiles("legacy")
 @AutoConfigureMockMvc
 class ApiIntegrationTests {
     @Autowired MockMvc mvc;
