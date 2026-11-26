@@ -39,3 +39,6 @@ build/
 
 # Local nested Git repository
 /\[/
+
+# Credenciais locais do banco
+/config/application-local.properties

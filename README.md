@@ -1,8 +1,10 @@
 # EduControl
 
-Aplicação web para presença escolar e alimentação, feita com Java 17, Spring Boot, Spring MVC, Spring Data JPA e H2. A interface é responsiva e usa português do Brasil.
+Aplicação web para presença escolar e alimentação, feita com Java 17, Spring Boot, Spring MVC, Spring Data JPA e PostgreSQL. A interface é responsiva e usa português do Brasil.
 
 ## Executar
+
+Antes de iniciar, crie o banco PostgreSQL `mealcontrol` e configure a senha com a variável `DB_PASSWORD` ou em `config/application-local.properties` (arquivo local ignorado pelo Git). Veja [POSTGRESQL.md](POSTGRESQL.md). Os testes continuam isolados em H2.
 
 No PowerShell, na pasta do projeto:
 
@@ -36,7 +38,7 @@ A senha inicial dos três perfis é `EduControl@2026`. Altere as senhas antes de
 
 ## Rotas da aplicação
 
-`/` Dashboard · `/alunos` · `/presenca` · `/alimentacao` · `/refeicao-rapida` · `/relatorios` · `/exportar` · `/admin/usuarios` · `/configuracoes`.
+`/` Dashboard · `/alunos` · `/presenca` · `/alimentacao` · `/refeicao-rapida` · `/relatorios` · `/exportar` · `/importar` · `/admin/usuarios` · `/configuracoes`.
 
 As APIs autenticadas ficam sob `/api`. Login: `POST /api/auth/login`. Requisições que alteram dados recebem o token `csrfToken` da resposta no cabeçalho `X-CSRF-TOKEN`.
 
@@ -54,6 +56,11 @@ As APIs autenticadas ficam sob `/api`. Login: `POST /api/auth/login`. Requisiç�
 
 - `documentacao.md`: requisitos, regras e fluxo de uso.
 - `DER_EduControl.mmd`: diagrama ER em Mermaid.
-- `src/main/resources/data.sql`: dados fictícios de demonstração para execução local.
+- `src/main/resources/data.sql`: dados fictícios para os testes em H2.
+- `src/main/resources/data-postgresql.sql`: contas iniciais, sem sobrescrever contas existentes.
+- `src/main/resources/data-demo-postgresql.sql`: 30 alunos fictícios, sem duplicar matrículas.
+- [Manual acadêmico](docs/EduControl_Manual_Academico.pdf): instruções de uso e roteiro de apresentação.
+- [Planilha de testes](examples/Alunos_Ficticios_30.xlsx): exemplo de cadastro para importação.
+- [Configuração PostgreSQL](POSTGRESQL.md): conexão, persistência e carga inicial.
 
-O H2 fica em memória e é recriado ao iniciar. Em produção, configure banco persistente, HTTPS, cookie seguro (`SESSION_COOKIE_SECURE=true`), gestão de segredos e controles de acesso adequados para dados de menores.
+O PostgreSQL conserva os registros ao reiniciar a aplicação. A carga inicial inclui 15 alunos da manhã e 15 da tarde. Vincule essas turmas ao professor para consultá-las com esse perfil. As matrículas da planilha já são inseridas pela carga inicial; para testar nova importação, utilize matrículas diferentes. Em produção, configure HTTPS, cookie seguro (`SESSION_COOKIE_SECURE=true`), gestão de segredos e controles de acesso adequados para dados de menores.

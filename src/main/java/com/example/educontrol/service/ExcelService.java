@@ -51,27 +51,34 @@ public class ExcelService {
     }
 
     public String excelParaJson(InputStream inputStream) throws IOException {
+        try {
+            return objectMapper.writeValueAsString(extrairLinhas(inputStream));
+        } catch (JacksonException exception) {
+            throw new IOException("Nao foi possivel converter a planilha para JSON", exception);
+        }
+    }
+
+    public List<Map<String, Object>> extrairLinhas(InputStream inputStream) throws IOException {
         try (Workbook workbook = new XSSFWorkbook(inputStream)) {
-            if (workbook.getNumberOfSheets() == 0) return "[]";
+            if (workbook.getNumberOfSheets() == 0) return List.of();
             Sheet sheet = workbook.getSheetAt(0);
             Iterator<Row> linhas = sheet.iterator();
-            if (!linhas.hasNext()) return "[]";
+            if (!linhas.hasNext()) return List.of();
 
             Row header = linhas.next();
             int lastColumn = header.getLastCellNum();
-            if (lastColumn <= 0) return "[]";
-            List<String> cabecalhos = new ArrayList<>(lastColumn);
+            if (lastColumn <= 0) return List.of();
+            Map<Integer, String> cabecalhos = new LinkedHashMap<>();
             for (int i = 0; i < lastColumn; i++) {
-                String nome = String.valueOf(valorDaCelula(header.getCell(i)));
+                String nome = String.valueOf(valorDaCelula(header.getCell(i))).strip();
                 if (nome.isBlank()) {
-                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                            "Todos os cabecalhos da planilha devem estar preenchidos");
+                    continue;
                 }
-                if (cabecalhos.contains(nome)) {
+                if (cabecalhos.containsValue(nome)) {
                     throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                             "Cabecalho duplicado na planilha: " + nome);
                 }
-                cabecalhos.add(nome);
+                cabecalhos.put(i, nome);
             }
 
             List<Map<String, Object>> resultado = new ArrayList<>();
@@ -79,18 +86,15 @@ public class ExcelService {
                 Row row = linhas.next();
                 Map<String, Object> item = new LinkedHashMap<>();
                 boolean hasData = false;
-                for (int i = 0; i < cabecalhos.size(); i++) {
-                    Object value = valorDaCelula(row.getCell(i, Row.MissingCellPolicy.RETURN_BLANK_AS_NULL));
-                    hasData |= !(value instanceof String text && text.isBlank());
-                    item.put(cabecalhos.get(i), value);
+                for (Map.Entry<Integer, String> coluna : cabecalhos.entrySet()) {
+                    Object value = valorDaCelula(row.getCell(coluna.getKey(), Row.MissingCellPolicy.RETURN_BLANK_AS_NULL));
+                    if (value instanceof String text && text.isBlank()) continue;
+                    hasData = true;
+                    item.put(coluna.getValue(), value);
                 }
                 if (hasData) resultado.add(item);
             }
-            try {
-                return objectMapper.writeValueAsString(resultado);
-            } catch (JacksonException exception) {
-                throw new IOException("Nao foi possivel converter a planilha para JSON", exception);
-            }
+            return resultado;
         }
     }
 

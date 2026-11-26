@@ -1,6 +1,8 @@
 package com.example.educontrol.clinic;
 
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -9,12 +11,15 @@ import java.util.stream.Collectors;
 
 import com.example.educontrol.school.*;
 import com.example.educontrol.student.Student;
+import com.example.educontrol.student.Period;
 import com.example.educontrol.repositories.StudentRepository;
+import com.example.educontrol.service.ExcelService;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,12 +38,13 @@ public class EduControlController {
     private final MealPlanRepository plans;
     private final AuditEventRepository audit;
     private final SchoolSettingRepository settings;
+    private final ExcelService excelService;
 
     public EduControlController(StudentRepository students, UserAccountRepository users, AttendanceCallRepository calls,
             AttendanceRecordRepository attendance, MealRecordRepository meals, MealPlanRepository plans,
-            AuditEventRepository audit, SchoolSettingRepository settings) {
+            AuditEventRepository audit, SchoolSettingRepository settings, ExcelService excelService) {
         this.students=students; this.users=users; this.calls=calls; this.attendance=attendance;
-        this.meals=meals; this.plans=plans; this.audit=audit; this.settings=settings;
+        this.meals=meals; this.plans=plans; this.audit=audit; this.settings=settings; this.excelService=excelService;
     }
 
     @GetMapping("/dashboard")
@@ -165,6 +171,63 @@ public class EduControlController {
         else{try(XSSFWorkbook book=new XSSFWorkbook();ByteArrayOutputStream out=new ByteArrayOutputStream()){var sheet=book.createSheet("Dados");for(int i=0;i<data.size();i++){Row row=sheet.createRow(i);for(int j=0;j<data.get(i).size();j++)row.createCell(j).setCellValue(data.get(i).get(j));}book.write(out);bytes=out.toByteArray();}type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";}
         audit(session,"EXPORTAR","DADOS",dataset+" / "+format); return ResponseEntity.ok().header(HttpHeaders.CONTENT_DISPOSITION,"attachment; filename=\""+filename+"\"").contentType(MediaType.parseMediaType(type)).body(new ByteArrayResource(bytes));
     }
+
+    @PostMapping(value="/import", consumes=MediaType.MULTIPART_FORM_DATA_VALUE)
+    @Transactional
+    public Map<String,Object> importStudents(@RequestParam("file") MultipartFile file,
+            @RequestParam String classroom, HttpSession session) throws IOException {
+        requireAdminOrTeacher(session);
+        if (file==null||file.isEmpty()) bad("Selecione uma planilha Excel .xlsx");
+        String target=Objects.toString(classroom,"").trim();
+        if (target.isBlank()) bad("Informe a turma que receberá os alunos");
+        boolean classExists=students.findAll().stream().anyMatch(s->target.equalsIgnoreCase(s.getClassroom()))
+                || settings.findById(1).map(SchoolSetting::getClassrooms).stream()
+                .flatMap(value->Arrays.stream(value.split(","))).map(String::trim).anyMatch(target::equalsIgnoreCase);
+        if (!classExists) {
+            requireRole(session,"ADMIN");
+            SchoolSetting school=settings.findById(1).orElseGet(SchoolSetting::new);
+            String current=Objects.toString(school.getClassrooms(),"").trim();
+            school.setClassrooms(current.isBlank()?target:current+","+target);
+            settings.save(school);
+        }
+        assertClass(session,target);
+        List<Map<String,Object>> rows;
+        try (InputStream input=file.getInputStream()) { rows=excelService.extrairLinhas(input); }
+        if (rows.isEmpty()) bad("A planilha não possui linhas de alunos");
+        if (rows.size()>1000) bad("A planilha pode conter no máximo 1000 alunos por importação");
+        Set<String> registrations=new HashSet<>();
+        List<Student> imported=new ArrayList<>();
+        for (int index=0; index<rows.size(); index++) {
+            Map<String,Object> row=rows.get(index);
+            Student student=new Student();
+            student.setName(cell(row,"nome","aluno"));
+            student.setRegistration(cell(row,"matricula","registro"));
+            student.setClassroom(target);
+            student.setTurn(parsePeriod(cell(row,"turno","periodo"),index+2));
+            student.setBirthDate(parseDate(row,index+2));
+            student.setGuardian(cell(row,"responsavel","guardiao"));
+            student.setContactPhone(cell(row,"telefone","celular","contato"));
+            student.setFoodRestrictions(cell(row,"restricoes alimentares","restricoes","alergias"));
+            validateStudent(student);
+            String registration=student.getRegistration().toLowerCase(Locale.ROOT);
+            if (!registrations.add(registration) || students.findAll().stream().anyMatch(s->s.getRegistration().equalsIgnoreCase(student.getRegistration())))
+                bad("Matrícula repetida ou já cadastrada na linha "+(index+2)+": "+student.getRegistration());
+            student.setActive(true);
+            imported.add(student);
+        }
+        students.saveAll(imported);
+        audit(session,"IMPORTAR","ALUNOS",target+" / "+imported.size()+" registros");
+        return Map.of("classroom",target,"imported",imported.size());
+    }
+
+    private String cell(Map<String,Object> row,String... names) {
+        for (String name:names) for (Map.Entry<String,Object> entry:row.entrySet())
+            if (normalize(entry.getKey()).equals(normalize(name))) return Objects.toString(entry.getValue(),"").trim();
+        return "";
+    }
+    private String normalize(String value) { return java.text.Normalizer.normalize(Objects.toString(value,"").toLowerCase(Locale.ROOT),java.text.Normalizer.Form.NFD).replaceAll("\\p{M}","").trim(); }
+    private Period parsePeriod(String value,int line) { String normalized=normalize(value); if(normalized.equals("morning")||normalized.equals("manha")) return Period.MORNING; if(normalized.equals("afternoon")||normalized.equals("tarde")) return Period.AFTERNOON; bad("Turno inválido na linha "+line+". Use Manhã ou Tarde"); return null; }
+    private LocalDate parseDate(Map<String,Object> row,int line) { String value=cell(row,"data nascimento","nascimento"); if(value.isBlank()) return null; try { return LocalDate.parse(value); } catch(Exception ignored) { try { return LocalDate.parse(value,java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")); } catch(Exception e) { bad("Data de nascimento inválida na linha "+line+": "+value); return null; } } }
     @GetMapping("/users") public List<Map<String,Object>> listUsers(HttpSession s){requireRole(s,"ADMIN");return users.findAll().stream().map(u->Map.<String,Object>of("username",u.getUsername(),"name",u.getDisplayName(),"email",u.getEmail(),"role",u.getRole(),"classrooms",Objects.toString(u.getClassrooms(),""),"active",u.isActive())).toList();}
     @PostMapping("/users") @ResponseStatus(HttpStatus.CREATED) public Map<String,Object> createUser(@RequestBody UserRequest req,HttpSession s){requireRole(s,"ADMIN");validateUser(req,true); if(users.existsById(req.username()))conflict("Usuário já existe");return createAccount(req,s);}
     private Map<String,Object> createAccount(UserRequest req,HttpSession s){UserAccount u=UserAccount.create(req.username(),req.name(),req.email(),req.role(),req.classrooms(),ClinicApiConfiguration.newPasswordHash(req.password()));users.saveAndFlush(u);audit(s,"CRIAR","USUARIO",u.getUsername());return Map.of("username",u.getUsername(),"name",u.getDisplayName());}
