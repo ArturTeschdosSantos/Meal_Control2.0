@@ -1,7 +1,7 @@
 package com.example.educontrol.student;
 
 import java.util.UUID;
-import java.time.LocalDate;
+
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -28,9 +28,6 @@ public class Student {
     @Column(nullable = false, length = 255)
     private String name;
 
-    @Column(nullable = false, unique = true, length = 255)
-    private String registration;
-
     @Column(length = 255)
     private String classroom;
 
@@ -38,11 +35,6 @@ public class Student {
     @Column(name = "turn", nullable = false)
     private Period turn;
 
-    private LocalDate birthDate;
-    @Column(length = 160)
-    private String guardian;
-    @Column(length = 40)
-    private String contactPhone;
     @Column(length = 500)
     private String foodRestrictions;
     @Column(nullable = false)

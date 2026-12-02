@@ -8,7 +8,7 @@ O Hibernate usa `update`: cria ou atualiza a estrutura sem apagar os registros a
 
 ## Alunos fictícios
 
-A inicialização carrega os 30 alunos de `Alunos_Ficticios_30.xlsx`, com matrículas `TESTE-2026-001` até `TESTE-2026-030`, divididos entre `Turma Teste - Manhã` e `Turma Teste - Tarde`. Os dados incluem nascimento, responsável, telefone fictício e restrições alimentares. As inserções não duplicam matrículas nem sobrescrevem alterações feitas manualmente.
+A carga de demonstração inclui 30 alunos fictícios identificados por UUID, com nome, turma, turno e orientação alimentar.
 
 Para desativar a carga fictícia nas próximas inicializações, defina `DB_INIT_SCRIPTS=classpath:data-postgresql.sql`. Isso não remove os alunos já inseridos.
 
@@ -19,3 +19,7 @@ As contas iniciais são criadas somente quando não existem. As senhas de contas
 Com o PostgreSQL iniciado e a conexão configurada, execute `./mvnw spring-boot:run` (Windows: `./mvnw.cmd spring-boot:run`) e abra `http://localhost:8081`. A aplicação precisa ser reiniciada após mudar a configuração de conexão.
 
 Dados mantidos somente no H2 em memória não são migrados automaticamente. Exporte-os antes de encerrar uma instância H2 se precisar preservá-los.
+
+## Atualização para 1.1
+
+O cadastro usa nome de chamada, turma, turno e restrição alimentar opcional. Presença e refeições continuam vinculadas ao UUID do aluno. A atualização permite novos cadastros sem matrícula em bancos da versão 1.0. Valores antigos de matrícula, nascimento, responsável e telefone podem continuar no banco e nos backups. A aplicação escolar deixa de consultá-los.

@@ -14,5 +14,5 @@ public class AuditEvent {
     @Column(nullable=false) private LocalDateTime occurredAt;
     protected AuditEvent() {}
     public AuditEvent(String username,String action,String entity,String details){this.username=username;this.action=action;this.entity=entity;this.details=details;this.occurredAt=LocalDateTime.now();}
-    public UUID getId(){return id;} public String getUsername(){return username;} public String getAction(){return action;} public String getEntity(){return entity;} public String getDetails(){return details;} public LocalDateTime getOccurredAt(){return occurredAt;}
+    public UUID getId(){return id;} public String getUsername(){return username;} public String getAction(){return action;} public String getEntity(){return entity;} public String getDetails(){return "ALUNO".equals(entity) || "REFEICAO".equals(entity) ? "" : details;} public LocalDateTime getOccurredAt(){return occurredAt;}
 }

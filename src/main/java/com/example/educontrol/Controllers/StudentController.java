@@ -53,7 +53,6 @@ public class StudentController {
         Student existing = getStudent(id);
         validate(student);
         existing.setName(student.getName());
-        existing.setRegistration(student.getRegistration());
         existing.setClassroom(student.getClassroom());
         existing.setTurn(student.getTurn());
         return repository.saveAndFlush(existing);
@@ -69,17 +68,12 @@ public class StudentController {
         if (student.getName() != null) {
             student.setName(student.getName().trim());
         }
-        if (student.getRegistration() != null) {
-            student.setRegistration(student.getRegistration().trim());
-        }
         if (student.getName() == null || student.getName().isBlank()
-                || student.getRegistration() == null || student.getRegistration().isBlank()
                 || student.getTurn() == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Nome, matricula e turno sao obrigatorios");
+                    "Nome e turno sao obrigatorios");
         }
         validateLength(student.getName(), "Nome");
-        validateLength(student.getRegistration(), "Matricula");
         validateLength(student.getClassroom(), "Turma");
     }
 

@@ -46,7 +46,7 @@ class ApiIntegrationTests {
                 .andExpect(status().isCreated()).andExpect(jsonPath("$.id").isNotEmpty());
         UUID id = students.findAll().get(0).getId();
         mvc.perform(get("/students")).andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].registration").value("001"));
+                .andExpect(jsonPath("$[0].registration").doesNotExist());
         mvc.perform(get("/students/{id}", id)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.turn").value("MORNING"));
         mvc.perform(put("/students/{id}", id).contentType(MediaType.APPLICATION_JSON)
@@ -57,7 +57,7 @@ class ApiIntegrationTests {
     }
 
     @Test
-    void invalidAndDuplicateStudentsAreRejected() throws Exception {
+    void invalidStudentsAreRejectedAndHomonymsAreAllowed() throws Exception {
         mvc.perform(post("/students").contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isBadRequest());
         String body = """
@@ -66,7 +66,7 @@ class ApiIntegrationTests {
         mvc.perform(post("/students").contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isCreated());
         mvc.perform(post("/students").contentType(MediaType.APPLICATION_JSON).content(body))
-                .andExpect(status().isConflict());
+                .andExpect(status().isCreated());
         mvc.perform(post("/students").contentType(MediaType.APPLICATION_JSON)
                 .content(body.replace("MORNING", "INVALID"))).andExpect(status().isBadRequest());
         mvc.perform(get("/students/not-a-uuid")).andExpect(status().isBadRequest());
@@ -111,6 +111,6 @@ class ApiIntegrationTests {
                 .content(body.replace("{", "{\"id\":\"" + id + "\",").replace("001", "002")))
                 .andExpect(status().isCreated());
         mvc.perform(get("/students/{id}", id)).andExpect(status().isOk())
-                .andExpect(jsonPath("$.registration").value("001"));
+                .andExpect(jsonPath("$.registration").doesNotExist());
     }
 }

@@ -15,14 +15,14 @@ O EduControl substitui listas de papel por uma rotina digital de presença e ali
 - RF03 Cadastro, busca, edição, filtros, histórico e inativação de alunos.
 - RF04 Chamada diária por turma com estados presente, ausente ou justificado, observação e marcação em massa.
 - RF05 Planejamento de cardápio e quantidade, registro de refeições e cálculo de sobras.
-- RF06 Registro rápido por matrícula ou nome, com validação e desfazer.
+- RF06 Registro rápido por nome completo, com validação e desfazer.
 - RF07 Relatórios por período, turma, aluno e refeição; frequência, faltas, justificativas e totais de alimentação.
 - RF08 Exportação CSV e Excel com filtros e trilha de auditoria.
 - RF09 Administração de contas, perfis e turmas; configurações escolares e auditoria recente.
 
 ## Regras de negócio
 
-- A matrícula do aluno é única. Aluno que saiu é inativado e nunca excluído; o histórico fica preservado.
+- Cada aluno tem um UUID interno. Aluno que saiu é inativado e nunca excluído; o histórico fica preservado.
 - Existe uma chamada por turma e data. Novo salvamento substitui os registros anteriores e guarda quem alterou.
 - Professor só consulta e registra as turmas vinculadas à conta. Somente Administrador edita chamadas em datas passadas.
 - Refeição só pode ser registrada para aluno ativo com presença salva. Não se duplica aluno, data e tipo de refeição.

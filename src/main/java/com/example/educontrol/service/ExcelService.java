@@ -59,6 +59,11 @@ public class ExcelService {
     }
 
     public List<Map<String, Object>> extrairLinhas(InputStream inputStream) throws IOException {
+        return extrairLinhas(inputStream, header -> true);
+    }
+
+    public List<Map<String, Object>> extrairLinhas(InputStream inputStream,
+            java.util.function.Predicate<String> includeColumn) throws IOException {
         try (Workbook workbook = new XSSFWorkbook(inputStream)) {
             if (workbook.getNumberOfSheets() == 0) return List.of();
             Sheet sheet = workbook.getSheetAt(0);
@@ -71,7 +76,7 @@ public class ExcelService {
             Map<Integer, String> cabecalhos = new LinkedHashMap<>();
             for (int i = 0; i < lastColumn; i++) {
                 String nome = String.valueOf(valorDaCelula(header.getCell(i))).strip();
-                if (nome.isBlank()) {
+                if (nome.isBlank() || !includeColumn.test(nome)) {
                     continue;
                 }
                 if (cabecalhos.containsValue(nome)) {

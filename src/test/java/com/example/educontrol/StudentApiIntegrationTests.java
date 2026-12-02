@@ -31,7 +31,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 class StudentApiIntegrationTests {
     private static final String VALID_STUDENT = """
-            {"name":"Ana","registration":"001","classroom":"1A","turn":"MORNING"}
+            {"name":"Ana","classroom":"1A","turn":"MORNING"}
             """;
 
     @Autowired MockMvc mvc;
@@ -53,13 +53,12 @@ class StudentApiIntegrationTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(id.toString()))
                 .andExpect(jsonPath("$.name").value("Beatriz"))
-                .andExpect(jsonPath("$.registration").value("002"))
+                .andExpect(jsonPath("$.registration").doesNotExist())
                 .andExpect(jsonPath("$.classroom").value("2B"))
                 .andExpect(jsonPath("$.turn").value("AFTERNOON"));
 
         Student saved = students.findById(id).orElseThrow();
         assertThat(saved.getName()).isEqualTo("Beatriz");
-        assertThat(saved.getRegistration()).isEqualTo("002");
         assertThat(saved.getClassroom()).isEqualTo("2B");
         assertThat(saved.getTurn()).isEqualTo(Period.AFTERNOON);
         assertThat(students.count()).isEqualTo(1);
@@ -101,51 +100,18 @@ class StudentApiIntegrationTests {
         assertThat(students.count()).isEqualTo(2);
         Student original = students.findById(originalId).orElseThrow();
         assertThat(original.getName()).isEqualTo("Ana");
-        assertThat(original.getRegistration()).isEqualTo("001");
         assertThat(original.getClassroom()).isEqualTo("1A");
         assertThat(original.getTurn()).isEqualTo(Period.MORNING);
         assertThat(students.findAll()).anySatisfy(student -> {
             assertThat(student.getId()).isNotEqualTo(originalId);
-            assertThat(student.getRegistration()).isEqualTo("002");
         });
     }
 
     @Test
-    void duplicateRegistrationOnUpdateDoesNotCommitAnyChangedField() throws Exception {
-        UUID firstId = createStudent(VALID_STUDENT);
-        mvc.perform(post("/students").contentType(MediaType.APPLICATION_JSON).content("""
-                {"name":"Beatriz","registration":"002","classroom":"2B","turn":"AFTERNOON"}
-                """))
-                .andExpect(status().isCreated());
-
-        mvc.perform(put("/students/{id}", firstId).contentType(MediaType.APPLICATION_JSON).content("""
-                {"name":"Alterado","registration":" 002 ","classroom":"3C","turn":"AFTERNOON"}
-                """))
-                .andExpect(status().isConflict())
-                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
-                .andExpect(jsonPath("$.status").value(409))
-                .andExpect(jsonPath("$.detail").value(containsString("matricula")));
-
-        Student original = students.findById(firstId).orElseThrow();
-        assertThat(original.getName()).isEqualTo("Ana");
-        assertThat(original.getRegistration()).isEqualTo("001");
-        assertThat(original.getClassroom()).isEqualTo("1A");
-        assertThat(original.getTurn()).isEqualTo(Period.MORNING);
-        assertThat(students.count()).isEqualTo(2);
-    }
-
-    @Test
-    void trimsRequiredTextAndDetectsDuplicateRegistrationAfterTrimming() throws Exception {
-        UUID id = createStudent("""
-                {"name":"  Ana  ","registration":" 001 ","turn":"MORNING"}
-                """);
-        Student saved = students.findById(id).orElseThrow();
-        assertThat(saved.getName()).isEqualTo("Ana");
-        assertThat(saved.getRegistration()).isEqualTo("001");
-
-        mvc.perform(post("/students").contentType(MediaType.APPLICATION_JSON).content(VALID_STUDENT))
-                .andExpect(status().isConflict());
-        assertThat(students.count()).isEqualTo(1);
+    void studentsWithTheSameNameHaveDistinctInternalIds() throws Exception {
+        UUID first = createStudent(VALID_STUDENT);
+        UUID second = createStudent(VALID_STUDENT);
+        assertThat(first).isNotEqualTo(second);
     }
 
     @ParameterizedTest
@@ -153,8 +119,6 @@ class StudentApiIntegrationTests {
             "{}",
             "{\"registration\":\"001\",\"turn\":\"MORNING\"}",
             "{\"name\":\"   \",\"registration\":\"001\",\"turn\":\"MORNING\"}",
-            "{\"name\":\"Ana\",\"turn\":\"MORNING\"}",
-            "{\"name\":\"Ana\",\"registration\":\"   \",\"turn\":\"MORNING\"}",
             "{\"name\":\"Ana\",\"registration\":\"001\"}"
     })
     void missingOrBlankRequiredFieldsReturnUsefulBadRequest(String body) throws Exception {
@@ -175,7 +139,6 @@ class StudentApiIntegrationTests {
                 .andExpect(status().isBadRequest());
         Student saved = students.findById(id).orElseThrow();
         assertThat(saved.getName()).isEqualTo("Ana");
-        assertThat(saved.getRegistration()).isEqualTo("001");
         assertThat(saved.getClassroom()).isEqualTo("1A");
         assertThat(saved.getTurn()).isEqualTo(Period.MORNING);
     }
@@ -202,13 +165,12 @@ class StudentApiIntegrationTests {
         } else {
             Student saved = students.findById(id).orElseThrow();
             assertThat(saved.getName()).isEqualTo("Ana");
-            assertThat(saved.getRegistration()).isEqualTo("001");
             assertThat(saved.getClassroom()).isEqualTo("1A");
         }
     }
 
     static Stream<Arguments> oversizedTextRequests() {
-        return Stream.of("POST", "PUT").flatMap(method -> Stream.of("name", "registration", "classroom")
+        return Stream.of("POST", "PUT").flatMap(method -> Stream.of("name", "classroom")
                 .map(field -> Arguments.of(method, field)));
     }
 
@@ -235,8 +197,9 @@ class StudentApiIntegrationTests {
     }
 
     private UUID createStudent(String body) throws Exception {
-        mvc.perform(post("/students").contentType(MediaType.APPLICATION_JSON).content(body))
-                .andExpect(status().isCreated());
-        return students.findAll().get(0).getId();
+        String response = mvc.perform(post("/students").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        return UUID.fromString(tools.jackson.databind.json.JsonMapper.builder().build()
+                .readTree(response).get("id").asString());
     }
 }

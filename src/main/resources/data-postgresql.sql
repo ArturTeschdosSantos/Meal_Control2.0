@@ -1,3 +1,12 @@
+-- Compatibilidade com a coluna obrigatória existente na versão 1.0.
+DO 'BEGIN
+    IF EXISTS (SELECT 1 FROM information_schema.columns
+               WHERE table_schema = current_schema() AND table_name = ''students''
+                 AND column_name = ''registration'' AND is_nullable = ''NO'') THEN
+        ALTER TABLE students ALTER COLUMN registration DROP NOT NULL;
+    END IF;
+END';
+
 -- Contas iniciais: preserva contas e senhas já cadastradas.
 INSERT INTO clinic_users (username, display_name, email, role, classrooms, active, password_hash) VALUES
 ('admin', 'Administradora EduControl', 'admin@educontrol.local', 'ADMIN', '', TRUE, 'pbkdf2$210000$dbaa2b829deb74d4424ce9203b23cf29$20e2d20d4f8ac1f0f3249b2881d2f41a390e9364ec836e8da3a0452ec16eeb57'),

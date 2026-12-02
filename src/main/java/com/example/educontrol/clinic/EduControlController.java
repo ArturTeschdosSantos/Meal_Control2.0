@@ -67,26 +67,26 @@ public class EduControlController {
         String term=q.trim().toLowerCase(Locale.ROOT);
         return students.findAll().stream().filter(s->allowedClass(session,s.getClassroom()))
                 .filter(s->active==null||s.isActive()==active).filter(s->classroom==null||classroom.equals(s.getClassroom()))
-                .filter(s->term.isBlank()||s.getName().toLowerCase(Locale.ROOT).contains(term)||s.getRegistration().toLowerCase(Locale.ROOT).contains(term))
+                .filter(s->term.isBlank()||s.getName().toLowerCase(Locale.ROOT).contains(term))
                 .sorted(Comparator.comparing(Student::getName,String.CASE_INSENSITIVE_ORDER)).toList();
     }
 
     @PostMapping("/students") @ResponseStatus(HttpStatus.CREATED)
     public Student createStudent(@RequestBody Student body,HttpSession session){
         requireAdminOrTeacher(session); validateStudent(body); assertClass(session,body.getClassroom().trim()); body.setId(null); body.setActive(true);
-        if(students.findAll().stream().anyMatch(s->s.getRegistration().equalsIgnoreCase(body.getRegistration()))) conflict("Matrícula já cadastrada");
-        audit(session,"CRIAR","ALUNO",body.getRegistration()); return students.saveAndFlush(body);
+        Student saved = students.saveAndFlush(body);
+        audit(session,"CRIAR","ALUNO",saved.getId().toString());
+        return saved;
     }
     @PutMapping("/students/{id}") public Student updateStudent(@PathVariable UUID id,@RequestBody Student body,HttpSession session){
         requireAdminOrTeacher(session); Student old=student(id); assertClass(session,old.getClassroom()); validateStudent(body);
         assertClass(session,body.getClassroom().trim());
-        if(students.findAll().stream().anyMatch(s->!s.getId().equals(id)&&s.getRegistration().equalsIgnoreCase(body.getRegistration()))) conflict("Matrícula já cadastrada");
-        old.setName(body.getName().trim()); old.setRegistration(body.getRegistration().trim()); old.setClassroom(body.getClassroom().trim()); old.setTurn(body.getTurn());
-        old.setBirthDate(body.getBirthDate()); old.setGuardian(body.getGuardian()); old.setContactPhone(body.getContactPhone()); old.setFoodRestrictions(body.getFoodRestrictions());
-        audit(session,"ALTERAR","ALUNO",old.getRegistration()); return students.saveAndFlush(old);
+        old.setName(body.getName().trim()); old.setClassroom(body.getClassroom().trim()); old.setTurn(body.getTurn());
+        old.setFoodRestrictions(body.getFoodRestrictions());
+        audit(session,"ALTERAR","ALUNO",old.getId().toString()); return students.saveAndFlush(old);
     }
     @PostMapping("/students/{id}/inactivate") public Student inactivateStudent(@PathVariable UUID id,HttpSession session){
-        requireAdminOrTeacher(session); Student s=student(id); assertClass(session,s.getClassroom()); s.setActive(false); audit(session,"INATIVAR","ALUNO",s.getRegistration()); return students.saveAndFlush(s);
+        requireAdminOrTeacher(session); Student s=student(id); assertClass(session,s.getClassroom()); s.setActive(false); audit(session,"INATIVAR","ALUNO",s.getId().toString()); return students.saveAndFlush(s);
     }
     @GetMapping("/classes") public List<String> classes(HttpSession session){Set<String> result=new TreeSet<>(visibleStudents(session).stream().map(Student::getClassroom).filter(Objects::nonNull).toList());if(role(session).equals("ADMIN")){settings.findById(1).map(SchoolSetting::getClassrooms).ifPresent(value->Arrays.stream(value.split(",")).map(String::trim).filter(v->!v.isBlank()).forEach(result::add));}return List.copyOf(result);}
 
@@ -137,9 +137,17 @@ public class EduControlController {
     @PutMapping("/meals/plan") @Transactional public MealPlan saveMealPlan(@RequestBody MealPlanRequest req,HttpSession session){requireRole(session,"ADMIN","KITCHEN"); if(req.date()==null)bad("Data é obrigatória"); validateMealType(req.type()); if(req.prepared()<0)bad("Quantidade não pode ser negativa");
         MealPlan plan=plans.findByMealDateAndMealType(req.date(),req.type()).orElseGet(()->new MealPlan(req.date(),req.type(),req.menu(),req.prepared(),username(session)));
         plan.setMenu(req.menu());plan.setPrepared(req.prepared());plan.setUpdatedBy(username(session));audit(session,"SALVAR_CARDAPIO","ALIMENTACAO",req.date()+" / "+req.type());return plans.saveAndFlush(plan); }
-    @PostMapping("/meals") @ResponseStatus(HttpStatus.CREATED) @Transactional public MealRecord serveMeal(@RequestBody MealRequest req,HttpSession session){requireRole(session,"ADMIN","KITCHEN"); if(req.date()==null||req.type()==null||req.studentId()==null)bad("Aluno, data e tipo de refeição são obrigatórios");validateMealType(req.type()); Student s=student(req.studentId()); if(!s.isActive())bad("Aluno inativo não pode receber refeição"); if(!attendance.existsByStudentIdAndCallAttendanceDateAndStatus(s.getId(),req.date(),"PRESENTE"))bad("Refeição não registrada: aluno ausente ou sem chamada salva"); if(meals.existsByStudentIdAndMealDateAndMealType(s.getId(),req.date(),req.type()))conflict("Esta refeição já foi registrada para o aluno"); MealRecord r=meals.saveAndFlush(new MealRecord(s,req.date(),req.type(),username(session),req.source()==null?"ALIMENTACAO":req.source()));audit(session,"REGISTRAR_REFEICAO","REFEICAO",s.getRegistration()+" / "+req.type());return r; }
-    @DeleteMapping("/meals/{id}") @ResponseStatus(HttpStatus.NO_CONTENT) public void undoMeal(@PathVariable UUID id,HttpSession session){requireRole(session,"ADMIN","KITCHEN"); MealRecord r=meals.findById(id).orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND)); if(!r.getRecordedBy().equals(username(session))&&!role(session).equals("ADMIN"))deny();audit(session,"DESFAZER_REFEICAO","REFEICAO",r.getStudent().getRegistration()+" / "+r.getMealType());meals.delete(r);}
-    @GetMapping("/quick-student") public Student quickStudent(@RequestParam String q,HttpSession session){requireRole(session,"ADMIN","KITCHEN");return students.findAll().stream().filter(Student::isActive).filter(s->s.getRegistration().equalsIgnoreCase(q.trim())||s.getName().equalsIgnoreCase(q.trim())).findFirst().orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND,"Aluno ativo não encontrado"));}
+    @PostMapping("/meals") @ResponseStatus(HttpStatus.CREATED) @Transactional public MealRecord serveMeal(@RequestBody MealRequest req,HttpSession session){requireRole(session,"ADMIN","KITCHEN"); if(req.date()==null||req.type()==null||req.studentId()==null)bad("Aluno, data e tipo de refeição são obrigatórios");validateMealType(req.type()); Student s=student(req.studentId()); if(!s.isActive())bad("Aluno inativo não pode receber refeição"); if(!attendance.existsByStudentIdAndCallAttendanceDateAndStatus(s.getId(),req.date(),"PRESENTE"))bad("Refeição não registrada: aluno ausente ou sem chamada salva"); if(meals.existsByStudentIdAndMealDateAndMealType(s.getId(),req.date(),req.type()))conflict("Esta refeição já foi registrada para o aluno"); MealRecord r=meals.saveAndFlush(new MealRecord(s,req.date(),req.type(),username(session),req.source()==null?"ALIMENTACAO":req.source()));audit(session,"REGISTRAR_REFEICAO","REFEICAO",s.getId()+" / "+req.type());return r; }
+    @DeleteMapping("/meals/{id}") @ResponseStatus(HttpStatus.NO_CONTENT) public void undoMeal(@PathVariable UUID id,HttpSession session){requireRole(session,"ADMIN","KITCHEN"); MealRecord r=meals.findById(id).orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND)); if(!r.getRecordedBy().equals(username(session))&&!role(session).equals("ADMIN"))deny();audit(session,"DESFAZER_REFEICAO","REFEICAO",r.getStudent().getId()+" / "+r.getMealType());meals.delete(r);}
+    @GetMapping("/quick-student")
+    public Student quickStudent(@RequestParam String q, HttpSession session) {
+        requireRole(session,"ADMIN","KITCHEN");
+        List<Student> matches = students.findAll().stream().filter(Student::isActive)
+                .filter(student -> student.getName().equalsIgnoreCase(q.trim())).limit(2).toList();
+        if (matches.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Aluno ativo não encontrado");
+        if (matches.size() > 1) conflict("Há alunos com o mesmo nome. Selecione a turma e o aluno em Alimentação.");
+        return matches.get(0);
+    }
 
     @GetMapping("/reports") public Map<String,Object> reports(@RequestParam LocalDate from,@RequestParam LocalDate to,@RequestParam(required=false) String classroom,@RequestParam(required=false) String student,@RequestParam(required=false) String mealType,HttpSession session){
         if(from.isAfter(to))bad("A data inicial deve ser anterior à data final");
@@ -152,7 +160,7 @@ public class EduControlController {
                     Student pupil=records.get(0).getStudent();
                     long present=records.stream().filter(r->r.getStatus().equals("PRESENTE")).count();
                     long absent=records.stream().filter(r->r.getStatus().equals("AUSENTE")).count();
-                    return Map.<String,Object>of("studentId",pupil.getId(),"registration",pupil.getRegistration(),
+                    return Map.<String,Object>of("studentId",pupil.getId(),
                             "student",pupil.getName(),"classroom",Objects.toString(pupil.getClassroom(),""),
                             "present",present,"absent",absent,
                             "justified",records.stream().filter(r->r.getStatus().equals("JUSTIFICADO")).count(),
@@ -192,26 +200,27 @@ public class EduControlController {
         }
         assertClass(session,target);
         List<Map<String,Object>> rows;
-        try (InputStream input=file.getInputStream()) { rows=excelService.extrairLinhas(input); }
+        Set<String> acceptedHeaders = Set.of("nome", "aluno", "turno", "periodo",
+                "restricoes alimentares", "restricoes", "alergias");
+        try (InputStream input=file.getInputStream()) {
+            rows=excelService.extrairLinhas(input, header -> acceptedHeaders.contains(normalize(header)));
+        }
         if (rows.isEmpty()) bad("A planilha não possui linhas de alunos");
         if (rows.size()>1000) bad("A planilha pode conter no máximo 1000 alunos por importação");
-        Set<String> registrations=new HashSet<>();
+        Set<List<String>> roster = new HashSet<>();
+        students.findAll().stream().filter(student -> target.equals(student.getClassroom()))
+                .forEach(student -> roster.add(List.of(normalize(student.getName()), student.getTurn().name())));
         List<Student> imported=new ArrayList<>();
         for (int index=0; index<rows.size(); index++) {
             Map<String,Object> row=rows.get(index);
             Student student=new Student();
             student.setName(cell(row,"nome","aluno"));
-            student.setRegistration(cell(row,"matricula","registro"));
             student.setClassroom(target);
             student.setTurn(parsePeriod(cell(row,"turno","periodo"),index+2));
-            student.setBirthDate(parseDate(row,index+2));
-            student.setGuardian(cell(row,"responsavel","guardiao"));
-            student.setContactPhone(cell(row,"telefone","celular","contato"));
             student.setFoodRestrictions(cell(row,"restricoes alimentares","restricoes","alergias"));
             validateStudent(student);
-            String registration=student.getRegistration().toLowerCase(Locale.ROOT);
-            if (!registrations.add(registration) || students.findAll().stream().anyMatch(s->s.getRegistration().equalsIgnoreCase(student.getRegistration())))
-                bad("Matrícula repetida ou já cadastrada na linha "+(index+2)+": "+student.getRegistration());
+            if (!roster.add(List.of(normalize(student.getName()), student.getTurn().name())))
+                bad("Nome já presente nesta turma e turno na linha "+(index+2)+". Confira os homônimos antes de cadastrar manualmente.");
             student.setActive(true);
             imported.add(student);
         }
@@ -227,7 +236,6 @@ public class EduControlController {
     }
     private String normalize(String value) { return java.text.Normalizer.normalize(Objects.toString(value,"").toLowerCase(Locale.ROOT),java.text.Normalizer.Form.NFD).replaceAll("\\p{M}","").trim(); }
     private Period parsePeriod(String value,int line) { String normalized=normalize(value); if(normalized.equals("morning")||normalized.equals("manha")) return Period.MORNING; if(normalized.equals("afternoon")||normalized.equals("tarde")) return Period.AFTERNOON; bad("Turno inválido na linha "+line+". Use Manhã ou Tarde"); return null; }
-    private LocalDate parseDate(Map<String,Object> row,int line) { String value=cell(row,"data nascimento","nascimento"); if(value.isBlank()) return null; try { return LocalDate.parse(value); } catch(Exception ignored) { try { return LocalDate.parse(value,java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")); } catch(Exception e) { bad("Data de nascimento inválida na linha "+line+": "+value); return null; } } }
     @GetMapping("/users") public List<Map<String,Object>> listUsers(HttpSession s){requireRole(s,"ADMIN");return users.findAll().stream().map(u->Map.<String,Object>of("username",u.getUsername(),"name",u.getDisplayName(),"email",u.getEmail(),"role",u.getRole(),"classrooms",Objects.toString(u.getClassrooms(),""),"active",u.isActive())).toList();}
     @PostMapping("/users") @ResponseStatus(HttpStatus.CREATED) public Map<String,Object> createUser(@RequestBody UserRequest req,HttpSession s){requireRole(s,"ADMIN");validateUser(req,true); if(users.existsById(req.username()))conflict("Usuário já existe");return createAccount(req,s);}
     private Map<String,Object> createAccount(UserRequest req,HttpSession s){UserAccount u=UserAccount.create(req.username(),req.name(),req.email(),req.role(),req.classrooms(),ClinicApiConfiguration.newPasswordHash(req.password()));users.saveAndFlush(u);audit(s,"CRIAR","USUARIO",u.getUsername());return Map.of("username",u.getUsername(),"name",u.getDisplayName());}
@@ -237,7 +245,7 @@ public class EduControlController {
     @PutMapping("/settings") public SchoolSetting updateSettings(@RequestBody SettingsRequest req,HttpSession s){requireRole(s,"ADMIN");if(req.schoolName()==null||req.schoolName().isBlank()||req.schoolYear()<2000||req.absenceThreshold()<1||req.mealTypes()==null||req.mealTypes().isBlank()||Arrays.stream(req.mealTypes().split(",",-1)).anyMatch(String::isBlank))bad("Revise os campos obrigatórios");SchoolSetting x=settings.findById(1).orElseGet(SchoolSetting::new);x.setSchoolName(req.schoolName().trim());x.setSchoolLogo(Objects.toString(req.schoolLogo(),""));x.setSchoolYear(req.schoolYear());x.setAbsenceAlertThreshold(req.absenceThreshold());x.setClassrooms(Objects.toString(req.classrooms(),""));x.setMealTypes(req.mealTypes());x.setNotificationsEnabled(req.notificationsEnabled());audit(s,"ALTERAR","CONFIGURACAO",req.schoolName());return settings.saveAndFlush(x);}
     @GetMapping("/audit") public List<AuditEvent> auditEvents(HttpSession s){requireRole(s,"ADMIN");return audit.findTop200ByOrderByOccurredAtDesc();}
 
-    private List<List<String>> exportRows(String d,HttpSession s,LocalDate from,LocalDate to,String classroom){List<List<String>> out=new ArrayList<>();if(d.equals("students")){out.add(List.of("Nome","Matrícula","Turma","Turno","Ativo"));for(Student x:students.findAll().stream().filter(a->allowedClass(s,a.getClassroom())).filter(a->classroom==null||classroom.isBlank()||classroom.equals(a.getClassroom())).toList())out.add(List.of(x.getName(),x.getRegistration(),Objects.toString(x.getClassroom(),""),x.getTurn().name(),Boolean.toString(x.isActive())));}else if(d.equals("attendance")){out.add(List.of("Aluno","Matrícula","Turma","Data","Situação","Observação"));attendance.findAll().stream().filter(r->allowedClass(s,r.getCall().getClassroom())).filter(r->classroom==null||classroom.isBlank()||classroom.equals(r.getCall().getClassroom())).filter(r->from==null||!r.getCall().getAttendanceDate().isBefore(from)).filter(r->to==null||!r.getCall().getAttendanceDate().isAfter(to)).forEach(r->out.add(List.of(r.getStudent().getName(),r.getStudent().getRegistration(),r.getCall().getClassroom(),r.getCall().getAttendanceDate().toString(),r.getStatus(),Objects.toString(r.getObservation(),""))));}else{out.add(List.of("Aluno","Matrícula","Data","Hora","Refeição","Origem","Registrado por"));meals.findAll().stream().filter(m->allowedMealStudent(s,m.getStudent())).filter(m->from==null||!m.getMealDate().isBefore(from)).filter(m->to==null||!m.getMealDate().isAfter(to)).filter(m->classroom==null||classroom.isBlank()||classroom.equals(m.getStudent().getClassroom())).forEach(m->out.add(List.of(m.getStudent().getName(),m.getStudent().getRegistration(),m.getMealDate().toString(),m.getMealTime().toString(),m.getMealType(),m.getSource(),m.getRecordedBy())));}return out;}
+    private List<List<String>> exportRows(String d,HttpSession s,LocalDate from,LocalDate to,String classroom){List<List<String>> out=new ArrayList<>();if(d.equals("students")){out.add(List.of("Nome","Turma","Turno","Ativo"));for(Student x:students.findAll().stream().filter(a->allowedClass(s,a.getClassroom())).filter(a->classroom==null||classroom.isBlank()||classroom.equals(a.getClassroom())).toList())out.add(List.of(x.getName(),Objects.toString(x.getClassroom(),""),x.getTurn().name(),Boolean.toString(x.isActive())));}else if(d.equals("attendance")){out.add(List.of("Aluno","Turma","Data","Situação","Observação"));attendance.findAll().stream().filter(r->allowedClass(s,r.getCall().getClassroom())).filter(r->classroom==null||classroom.isBlank()||classroom.equals(r.getCall().getClassroom())).filter(r->from==null||!r.getCall().getAttendanceDate().isBefore(from)).filter(r->to==null||!r.getCall().getAttendanceDate().isAfter(to)).forEach(r->out.add(List.of(r.getStudent().getName(),r.getCall().getClassroom(),r.getCall().getAttendanceDate().toString(),r.getStatus(),Objects.toString(r.getObservation(),""))));}else{out.add(List.of("Aluno","Data","Hora","Refeição","Origem","Registrado por"));meals.findAll().stream().filter(m->allowedMealStudent(s,m.getStudent())).filter(m->from==null||!m.getMealDate().isBefore(from)).filter(m->to==null||!m.getMealDate().isAfter(to)).filter(m->classroom==null||classroom.isBlank()||classroom.equals(m.getStudent().getClassroom())).forEach(m->out.add(List.of(m.getStudent().getName(),m.getMealDate().toString(),m.getMealTime().toString(),m.getMealType(),m.getSource(),m.getRecordedBy())));}return out;}
     private String csv(String x){return "\""+x.replace("\"","\"\"")+"\"";}
     private void audit(HttpSession s,String action,String entity,String details){audit.save(new AuditEvent(username(s),action,entity,details));}
     private List<Student> visibleStudents(HttpSession s){return students.findAll().stream().filter(Student::isActive).filter(x->role(s).equals("KITCHEN")||allowedClass(s,x.getClassroom())).toList();}
@@ -250,10 +258,10 @@ public class EduControlController {
     private String username(HttpSession s){return Objects.toString(s.getAttribute("eduUser"),"");}
     private Student student(UUID id){return students.findById(id).orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND,"Aluno não encontrado"));}
     private void validateStudent(Student s){
-        if(s.getName()==null||s.getName().isBlank()||s.getRegistration()==null||s.getRegistration().isBlank()||s.getClassroom()==null||s.getClassroom().isBlank()||s.getTurn()==null)bad("Nome, matrícula, turma e turno são obrigatórios");
-        s.setName(s.getName().trim());s.setRegistration(s.getRegistration().trim());s.setClassroom(s.getClassroom().trim());
-        validateLength(s.getName(),255,"Nome");validateLength(s.getRegistration(),255,"Matrícula");validateLength(s.getClassroom(),255,"Turma");
-        validateLength(s.getGuardian(),160,"Responsável");validateLength(s.getContactPhone(),40,"Telefone");validateLength(s.getFoodRestrictions(),500,"Restrições alimentares");
+        if(s.getName()==null||s.getName().isBlank()||s.getClassroom()==null||s.getClassroom().isBlank()||s.getTurn()==null)bad("Nome, turma e turno são obrigatórios");
+        s.setName(s.getName().trim());s.setClassroom(s.getClassroom().trim());
+        validateLength(s.getName(),255,"Nome");validateLength(s.getClassroom(),255,"Turma");
+        validateLength(s.getFoodRestrictions(),500,"Restrições alimentares");
     }
     private void validateLength(String value,int max,String field){if(value!=null&&value.length()>max)bad(field+" deve ter no máximo "+max+" caracteres");}
     private void validateMealType(String type){if(type==null||type.isBlank())bad("Tipo de refeição é obrigatório");String list=settings.findById(1).map(SchoolSetting::getMealTypes).orElse("LANCHE_MANHA,ALMOCO,LANCHE_TARDE");if(Arrays.stream(list.split(",")).map(String::trim).noneMatch(type::equals))bad("Tipo de refeição inválido");}

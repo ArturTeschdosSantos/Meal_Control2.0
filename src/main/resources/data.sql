@@ -19,10 +19,10 @@ INSERT INTO appointments (id, patient_id, physician_id, appointment_date, appoin
 ('30000000-0000-0000-0000-000000000003', '10000000-0000-0000-0000-000000000003', '20000000-0000-0000-0000-000000000003', '2026-12-02', '11:00:00', 'AGENDADA', NULL);
 
 -- Também deixa os recursos escolares existentes com dados mínimos de demonstração.
-INSERT INTO students (id, name, registration, classroom, turn, active) VALUES
-('40000000-0000-0000-0000-000000000001', 'Estudante Um', 'DEMO-001', 'A1', 'MORNING', TRUE),
-('40000000-0000-0000-0000-000000000002', 'Estudante Dois', 'DEMO-002', 'A2', 'AFTERNOON', TRUE),
-('40000000-0000-0000-0000-000000000003', 'Estudante Três', 'DEMO-003', 'B1', 'MORNING', TRUE);
+INSERT INTO students (id, name, classroom, turn, active) VALUES
+('40000000-0000-0000-0000-000000000001', 'Estudante Um', 'A1', 'MORNING', TRUE),
+('40000000-0000-0000-0000-000000000002', 'Estudante Dois', 'A2', 'AFTERNOON', TRUE),
+('40000000-0000-0000-0000-000000000003', 'Estudante Três', 'B1', 'MORNING', TRUE);
 
 INSERT INTO cafeteria (id, name, location, opening_time, closing_time, active) VALUES
 ('50000000-0000-0000-0000-000000000001', 'Refeitório Central', 'Bloco A', '07:00', '18:00', TRUE),

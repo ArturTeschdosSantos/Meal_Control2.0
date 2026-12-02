@@ -44,7 +44,7 @@ As APIs autenticadas ficam sob `/api`. Login: `POST /api/auth/login`. Requisiç�
 
 ## Regras implementadas
 
-- Matrícula única; alunos são inativados, preservando histórico.
+- Identificação interna por UUID; alunos são inativados, preservando histórico.
 - Uma chamada por turma e data; novo salvamento substitui a anterior e registra auditoria.
 - Professores só consultam e registram as turmas vinculadas; datas passadas ficam restritas ao Administrador.
 - Refeição exige presença na chamada salva e possui unicidade por aluno, data e tipo.
@@ -58,9 +58,9 @@ As APIs autenticadas ficam sob `/api`. Login: `POST /api/auth/login`. Requisiç�
 - `DER_EduControl.mmd`: diagrama ER em Mermaid.
 - `src/main/resources/data.sql`: dados fictícios para os testes em H2.
 - `src/main/resources/data-postgresql.sql`: contas iniciais, sem sobrescrever contas existentes.
-- `src/main/resources/data-demo-postgresql.sql`: 30 alunos fictícios, sem duplicar matrículas.
+- `src/main/resources/data-demo-postgresql.sql`: 30 alunos fictícios, identificados internamente por UUID.
 - [Manual acadêmico](docs/EduControl_Manual_Academico.pdf): instruções de uso e roteiro de apresentação.
 - [Planilha de testes](examples/Alunos_Ficticios_30.xlsx): exemplo de cadastro para importação.
 - [Configuração PostgreSQL](POSTGRESQL.md): conexão, persistência e carga inicial.
 
-O PostgreSQL conserva os registros ao reiniciar a aplicação. A carga inicial inclui 15 alunos da manhã e 15 da tarde. Vincule essas turmas ao professor para consultá-las com esse perfil. As matrículas da planilha já são inseridas pela carga inicial; para testar nova importação, utilize matrículas diferentes. Em produção, configure HTTPS, cookie seguro (`SESSION_COOKIE_SECURE=true`), gestão de segredos e controles de acesso adequados para dados de menores.
+O PostgreSQL conserva os registros ao reiniciar a aplicação. A carga inicial inclui 15 alunos da manhã e 15 da tarde. Vincule essas turmas ao professor para consultá-las com esse perfil. A planilha de importação usa Nome e Turno e aceita Restrições alimentares. Em produção, configure HTTPS, cookie seguro (`SESSION_COOKIE_SECURE=true`), gestão de segredos e controles de acesso adequados para dados de menores.

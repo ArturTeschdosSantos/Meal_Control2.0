@@ -144,25 +144,27 @@ class ReviewRegressionTests {
     }
 
     @Test
-    void studentFieldsAreTrimmedBeforeSavingAndCheckingDuplicates() throws Exception {
+    void rosterUsesInternalIdsAndQuickLookupRejectsAmbiguousNames() throws Exception {
         MockHttpSession teacher = login("professor");
         String body = """
-                {"name":"  Aluno Normalizado  ","registration":"  TRIM-001  ",
+                {"name":"  Aluno Normalizado  ","registration":"obsolete","cpf":"ignored","guardian":"ignored",
                  "classroom":" A1 ","turn":"MORNING"}
                 """;
         String response = write(post("/api/students"), teacher, body).andExpect(status().isCreated())
                 .andExpect(jsonPath("$.name").value("Aluno Normalizado"))
-                .andExpect(jsonPath("$.registration").value("TRIM-001"))
+                .andExpect(jsonPath("$.registration").doesNotExist())
+                .andExpect(jsonPath("$.guardian").doesNotExist())
+                .andExpect(jsonPath("$.cpf").doesNotExist())
                 .andExpect(jsonPath("$.classroom").value("A1"))
                 .andReturn().getResponse().getContentAsString();
         String id = json.readTree(response).get("id").asString();
         mvc.perform(get("/api/attendance").session(teacher).param("classroom", "A1")
                 .param("date", LocalDate.now().toString())).andExpect(status().isOk())
                 .andExpect(jsonPath("$.students[*].student.id", hasItem(id)));
-        write(post("/api/students"), teacher, body.replace("TRIM-001", "trim-001"))
-                .andExpect(status().isConflict());
         String other = createStudent(teacher, "Outro Aluno", "A1");
-        write(put("/api/students/{id}", other), teacher, body).andExpect(status().isConflict());
+        write(put("/api/students/{id}", other), teacher, body).andExpect(status().isOk());
+        mvc.perform(get("/api/quick-student").session(login("admin")).param("q", "Aluno Normalizado"))
+                .andExpect(status().isConflict());
     }
 
     @ParameterizedTest
@@ -205,8 +207,8 @@ class ReviewRegressionTests {
     @Test
     void oversizedStudentFieldsAreRejectedBeforeSaving() throws Exception {
         MockHttpSession admin = login("admin");
-        String body = json.writeValueAsString(Map.of("name", "Aluno", "registration", "LONG-001",
-                "classroom", "A1", "turn", "MORNING", "guardian", "a".repeat(161)));
+        String body = json.writeValueAsString(Map.of("name", "a".repeat(256),
+                "classroom", "A1", "turn", "MORNING"));
         write(post("/api/students"), admin, body).andExpect(status().isBadRequest());
         mvc.perform(get("/api/students").session(admin).param("q", "LONG-001"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));

@@ -12,7 +12,7 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ProblemDetail handleConflict(DataIntegrityViolationException exception) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
-                "Os dados violam uma restricao do banco. Verifique matricula, CRM e horario do medico.");
+                "Os dados violam uma restricao do banco. Verifique os campos informados.");
     }
     // classe que trata as excessões 
 }
