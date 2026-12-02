@@ -214,6 +214,26 @@ class ReviewRegressionTests {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
     }
 
+    @Test
+    void teacherCanSaveAndCorrectIntakeOnlyForAssignedStudents() throws Exception {
+        MockHttpSession teacher = login("professor");
+        String id = createStudent(teacher, "Teste de consumo", "A1");
+        String body = """
+                {"classroom":"A1","date":"2026-11-27","type":"ALMOCO","ate":false}
+                """;
+        var roster = get("/api/meal-intake").session(teacher).param("date","2026-11-27")
+                .param("type","ALMOCO").param("classroom","A1");
+        mvc.perform(roster).andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.id == '" + id + "')].ate", hasItem(org.hamcrest.Matchers.nullValue())));
+        write(put("/api/meal-intake/{id}",id),teacher,body).andExpect(status().isNoContent());
+        mvc.perform(roster).andExpect(jsonPath("$[?(@.id == '" + id + "')].ate", hasItem(false)));
+        write(put("/api/meal-intake/{id}",id),teacher,body.replace("false","true")).andExpect(status().isNoContent());
+        mvc.perform(roster).andExpect(jsonPath("$[?(@.id == '" + id + "')].ate", hasItem(true)));
+        String other = createStudent(login("admin"), "Outra turma", "ZZ");
+        write(put("/api/meal-intake/{id}",other),teacher,body).andExpect(status().isForbidden());
+        write(put("/api/meal-intake/{id}",id),login("merendeira"),body).andExpect(status().isForbidden());
+    }
+
     private String createStudent(MockHttpSession session, String name, String classroom) throws Exception {
         String body = json.writeValueAsString(Map.of("name", name, "registration", UUID.randomUUID().toString(),
                 "classroom", classroom, "turn", "MORNING"));

@@ -36,13 +36,15 @@ public class EduControlController {
     private final AttendanceRecordRepository attendance;
     private final MealRecordRepository meals;
     private final MealPlanRepository plans;
+    private final MealIntakeRepository intake;
     private final AuditEventRepository audit;
     private final SchoolSettingRepository settings;
     private final ExcelService excelService;
 
     public EduControlController(StudentRepository students, UserAccountRepository users, AttendanceCallRepository calls,
             AttendanceRecordRepository attendance, MealRecordRepository meals, MealPlanRepository plans,
-            AuditEventRepository audit, SchoolSettingRepository settings, ExcelService excelService) {
+            AuditEventRepository audit, SchoolSettingRepository settings, ExcelService excelService, MealIntakeRepository intake) {
+        this.intake = intake;
         this.students=students; this.users=users; this.calls=calls; this.attendance=attendance;
         this.meals=meals; this.plans=plans; this.audit=audit; this.settings=settings; this.excelService=excelService;
     }
@@ -127,6 +129,55 @@ public class EduControlController {
         }
         audit(session,"SALVAR_CHAMADA","PRESENCA",classroom+" / "+req.date());
         return Map.of("message","Chamada salva","present",present,"absent",absent,"justified",justified);
+    }
+
+    @GetMapping("/meal-intake/options")
+    public Map<String,List<String>> intakeOptions(HttpSession session) {
+        requireAdminOrTeacher(session);
+        String permitted = settings.findById(1).map(SchoolSetting::getMealTypes)
+                .orElse("LANCHE_MANHA,ALMOCO,LANCHE_TARDE");
+        Set<String> classrooms = new TreeSet<>(classes(session));
+        if ("TEACHER".equals(role(session))) {
+            Arrays.stream(Objects.toString(session.getAttribute("eduClassrooms"), "").split(","))
+                    .map(String::trim).filter(name -> !name.isBlank()).forEach(classrooms::add);
+        }
+        return Map.of("classes", List.copyOf(classrooms), "types", Arrays.stream(permitted.split(","))
+                .map(String::trim).filter(type -> !type.isBlank()).distinct().toList());
+    }
+
+    public record IntakeRow(UUID id, String name, String restriction, Boolean ate) {}
+    public record IntakeRequest(String classroom, LocalDate date, String type, Boolean ate) {}
+
+    @GetMapping("/meal-intake")
+    public List<IntakeRow> intakeRoster(@RequestParam String classroom, @RequestParam LocalDate date,
+                                        @RequestParam String type, HttpSession session) {
+        requireAdminOrTeacher(session);
+        assertClass(session, classroom);
+        validateMealType(type);
+        Map<UUID, Boolean> outcomes = intake.findByStudentClassroomAndMealDateAndMealType(classroom, date, type)
+                .stream().collect(Collectors.toMap(MealIntake::studentId, MealIntake::ate));
+        return students.findByClassroomAndActiveTrueOrderByNameAscIdAsc(classroom).stream()
+                .map(s -> new IntakeRow(s.getId(), s.getName(), s.getFoodRestrictions(), outcomes.get(s.getId())))
+                .toList();
+    }
+
+    @PutMapping("/meal-intake/{id}")
+    @Transactional
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void recordIntake(@PathVariable UUID id, @RequestBody IntakeRequest input, HttpSession session) {
+        requireAdminOrTeacher(session);
+        if (input.ate() == null || input.date() == null || input.classroom() == null)
+            bad("Informe a turma, a data e se o aluno comeu.");
+        assertClass(session, input.classroom());
+        validateMealType(input.type());
+        Student student = students.lockStudent(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        assertClass(session, student.getClassroom());
+        if (!student.isActive() || !input.classroom().equals(student.getClassroom()))
+            conflict("A turma do aluno mudou ou o cadastro foi inativado. Atualize a lista.");
+        MealIntake record = intake.findByStudentIdAndMealDateAndMealType(id, input.date(), input.type())
+                .orElseGet(() -> new MealIntake(student, input.date(), input.type()));
+        record.record(input.ate(), username(session));
+        intake.save(record);
     }
 
     @GetMapping("/meals") public Map<String,Object> getMeals(@RequestParam LocalDate date,@RequestParam String type,HttpSession session){
