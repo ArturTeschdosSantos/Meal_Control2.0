@@ -7,7 +7,7 @@ const typeLabel=t=>({LANCHE_MANHA:'Lanche da manhã',ALMOCO:'Almoço',LANCHE_TAR
 const routes=[['/','Início','home'],['/alunos','Alunos','students'],['/presenca','Presença','attendance'],['/alimentacao','Alimentação','meal'],['/refeicao-rapida','Refeição rápida','quick'],['/consumo','Registrar alimentação','meal'],['/relatorios','Relatórios','reports'],['/exportar','Exportar dados','export'],['/importar','Importar dados','export'],['/admin/usuarios','Usuários','users'],['/configuracoes','Configurações','settings']];
 const icons={home:'<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',students:'<circle cx="9" cy="8" r="3"/><path d="M3 20v-1a6 6 0 0 1 12 0v1zM16 5a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 5v1h-4"/>',attendance:'<path d="M8 5h12M8 12h12M8 19h12M3 5h.01M3 12h.01M3 19h.01"/>',meal:'<path d="M3 3v7a3 3 0 0 0 6 0V3M6 3v18m9-18v18m0-18c4 3 4 9 0 11"/>',quick:'<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4M8 11h6m-3-3v6"/>',reports:'<path d="M4 20V10m8 10V4m8 16v-7"/>',export:'<path d="M12 3v12m-5-5 5 5 5-5M4 19v2h16v-2"/>',users:'<circle cx="9" cy="8" r="3"/><path d="M3 20v-1a6 6 0 0 1 12 0v1zm13-9a3 3 0 1 0 0-6m2 9a5 5 0 0 1 3 5v1h-3"/>',settings:'<circle cx="12" cy="12" r="3"/><path d="m19 13 2 1-2 4-2-1a8 8 0 0 1-2 1l-.3 2h-5L9 18a8 8 0 0 1-2-1l-2 1-2-4 2-1a8 8 0 0 1 0-2l-2-1 2-4 2 1a8 8 0 0 1 2-1l.3-2h5L15 6a8 8 0 0 1 2 1l2-1 2 4-2 1a8 8 0 0 1 0 2z"/>'};
 function navMarkup(mobile=false){const available=routes.filter(([path])=>allowedRoute(path));const primaryPaths=app.user?.role==='KITCHEN'?['/','/alimentacao','/refeicao-rapida']:['/','/presenca','/refeicao-rapida','/alunos'];const visible=mobile?available.filter(r=>primaryPaths.includes(r[0])).slice(0,4):available;const links=visible.map(([path,label,key])=>`<a href="${path}" data-route="${path}" class="nav-link ${app.route===path?'active':''}" ${app.route===path?'aria-current="page"':''}><svg viewBox="0 0 24 24" aria-hidden="true">${icons[key]}</svg><span>${label}</span></a>`).join('');return links+(mobile&&available.length>visible.length?'<button id="more-toggle" class="nav-link more-toggle" aria-expanded="false" aria-controls="more-menu"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg><span>Mais</span></button>':'')}
-function allowedRoute(path){const role=app.user?.role;if((path==='/admin/usuarios'||path==='/configuracoes')&&role!=='ADMIN')return false;if(['/alunos','/presenca','/consumo'].includes(path)&&role==='KITCHEN')return false;if(['/alimentacao','/refeicao-rapida'].includes(path)&&role==='TEACHER')return false;if(['/relatorios','/exportar'].includes(path)&&role==='KITCHEN')return false;return true}
+function allowedRoute(path){const role=app.user?.role;if((path==='/admin/usuarios'||path==='/configuracoes')&&role!=='ADMIN')return false;if(['/alunos','/presenca','/consumo','/importar'].includes(path)&&role==='KITCHEN')return false;if(['/alimentacao','/refeicao-rapida'].includes(path)&&role==='TEACHER')return false;if(['/relatorios','/exportar'].includes(path)&&role==='KITCHEN')return false;return true}
 async function api(url,options={}){const method=options.method||'GET',headers={...(options.body?{'Content-Type':'application/json'}:{}),...(options.headers||{})};if(!['GET','HEAD'].includes(method)&&app.csrf)headers['X-CSRF-TOKEN']=app.csrf;const res=await fetch(url,{...options,method,headers,credentials:'same-origin'});if(res.status===204)return null;const body=await res.json().catch(()=>({}));if(!res.ok){if(res.status===401&&app.user)showLogin();throw Error(body.detail||body.message||`Erro ${res.status}`)}return body}
 function toast(message,kind='success'){const el=$('#toast');el.textContent=message;el.dataset.kind=kind;el.classList.add('show');clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.classList.remove('show'),3600)}
 function showLogin(){app.user=null;app.csrf='';$('#shell').classList.add('hidden');$('#login').classList.remove('hidden')}
@@ -129,6 +129,69 @@ function userForm(u={}){$('#user-form-wrap').innerHTML=`<div class="divider"></d
 
 async function settingsPage(){const s=await api('/api/settings');page(`<section class="card"><div class="card-head"><div><h2>Configurações da escola</h2><span class="muted">Alterações valem para registros futuros.</span></div></div><form id="settings-form" class="toolbar"><div class="field grow"><label>Nome da escola<input name="schoolName" value="${esc(s.schoolName)}" required></label></div><div class="field grow"><label>Logotipo (URL)<input name="schoolLogo" type="url" value="${esc(s.schoolLogo)}" placeholder="https://..."></label></div><div class="field"><label>Ano letivo<input name="schoolYear" type="number" min="2000" max="2100" value="${s.schoolYear}"></label></div><div class="field"><label>Limite de faltas para alerta<input name="absenceThreshold" type="number" min="1" value="${s.absenceAlertThreshold}"></label></div><div class="field grow"><label>Turmas (separadas por vírgula)<input name="classrooms" value="${esc(s.classrooms)}" placeholder="A1, B1"></label></div><div class="field grow"><label>Tipos de refeição (códigos separados por vírgula)<input name="mealTypes" value="${esc(s.mealTypes)}"></label></div><label class="meal-student"><input name="notificationsEnabled" type="checkbox" value="true" ${s.notificationsEnabled?'checked':''}> Preferências de notificações ativadas</label><button class="button blue">Salvar alterações</button></form></section><section class="card"><div class="card-head"><div><h2>Auditoria recente</h2><span class="muted">Quem fez o quê e quando.</span></div></div><div id="audit-list"><div class="skeleton"></div></div></section>`);$('#settings-form').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.currentTarget),x=Object.fromEntries(f);x.schoolYear=Number(x.schoolYear);x.absenceThreshold=Number(x.absenceThreshold);x.notificationsEnabled=$('[name="notificationsEnabled"]',e.currentTarget).checked;await api('/api/settings',{method:'PUT',body:JSON.stringify(x)});toast('Configurações salvas.')};const events=await api('/api/audit');$('#audit-list').innerHTML=events.length?`<div class="table-wrap"><table><thead><tr><th>Quando</th><th>Usuário</th><th>Ação</th><th>Área</th><th>Detalhes</th></tr></thead><tbody>${events.map(x=>`<tr><td>${new Date(x.occurredAt).toLocaleString('pt-BR')}</td><td>${esc(x.username)}</td><td>${esc(x.action)}</td><td>${esc(x.entity)}</td><td>${esc(x.details)}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">Ainda não há alterações registradas.</div>'}
 
-async function importPage(){const classes=await api('/api/classes');page(`<section class="card"><div class="card-head"><div><h2>Importar dados</h2><span class="muted">Crie ou selecione uma turma e cadastre vários alunos usando uma planilha Excel.</span></div></div><form id="import-form"><div class="toolbar"><div class="field grow"><label>Turma existente ou nova<input name="classroom" list="class-options" placeholder="Ex.: 7º Ano A" required><datalist id="class-options">${classes.map(c=>`<option value="${esc(c)}">`).join('')}</datalist></label></div><div class="field grow"><label>Planilha Excel (.xlsx)<input name="file" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required></label></div><button class="button blue">Importar alunos</button></div></form><div class="notice">Use as colunas Nome e Turno. Se necessário, inclua Restrições alimentares. Use Manhã ou Tarde.</div><div id="import-feedback" aria-live="polite"></div></section>`);$('#import-form').onsubmit=async e=>{e.preventDefault();const form=new FormData(e.currentTarget);try{const r=await fetch('/api/import',{method:'POST',body:form,credentials:'same-origin',headers:{'X-CSRF-TOKEN':app.csrf}});const body=await r.json().catch(()=>({}));if(!r.ok)throw Error(body.detail||'Não foi possível importar a planilha.');$('#import-feedback').innerHTML=`<div class="success-box">${body.imported} aluno(s) importado(s) na turma ${esc(body.classroom)}.</div>`;document.querySelector('#import-form').reset()}catch(err){$('#import-feedback').innerHTML=`<div class="error-box">${esc(err.message)}</div>`}}}
+async function importPage() {
+  const classes = await api('/api/classes');
+  if (app.route !== '/importar') return;
+  const admin = app.user.role === 'ADMIN';
+  page(`<section class="card"><form id="import-form">
+    <div class="toolbar">
+      <label class="field grow">Turma de destino
+        <select id="import-class" required><option value="">Selecione a turma</option>
+          ${classes.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('')}
+          ${admin ? '<option data-new value="nova">Criar nova turma…</option>' : ''}
+        </select>
+      </label>
+      <label class="field grow hidden" id="new-class-field">Nome da nova turma
+        <input id="new-class-name" maxlength="255" disabled required>
+      </label>
+      <label class="field grow">Planilha Excel (.xlsx)
+        <input name="file" type="file" accept=".xlsx" required>
+      </label>
+      <button class="button blue" type="submit">Importar alunos</button>
+    </div></form>
+    <p>Use as colunas Nome e Turno (Manhã ou Tarde). Restrições alimentares é opcional.</p>
+    <a download href="/Alunos_Ficticios_Teste.xlsx">Baixar planilha de teste</a>
+    <div id="import-feedback" role="status"></div></section>`);
+  const form = $('#import-form'), select = $('#import-class'), name = $('#new-class-name');
+  const button = form.querySelector('button'), feedback = $('#import-feedback');
+  if (!admin && !classes.length) {
+    button.disabled = true;
+    feedback.textContent = 'Solicite ao administrador a vinculação de uma turma ao seu perfil.';
+  }
+  select.onchange = () => {
+    const isNew = select.selectedOptions[0]?.hasAttribute('data-new');
+    name.disabled = !isNew;
+    $('#new-class-field').classList.toggle('hidden', !isNew);
+    if (isNew) name.focus();
+  };
+  form.onsubmit = async event => {
+    event.preventDefault();
+    if (button.disabled) return;
+    const target = name.disabled ? select.value : name.value.trim();
+    if (!target) { feedback.textContent = 'Informe a turma de destino.'; return; }
+    const body = new FormData(form);
+    body.set('classroom', target);
+    feedback.textContent = 'Importando para ' + target + '…';
+    button.disabled = true;
+    try {
+      const result = await fetch('/api/import', {method:'POST', body, credentials:'same-origin', headers:{'X-CSRF-TOKEN':app.csrf}});
+      const data = await result.json().catch(() => ({}));
+      if (!result.ok) throw Error(data.detail || 'Falha ao importar a planilha.');
+      if (!classes.includes(data.classroom)) {
+        select.add(new Option(data.classroom, data.classroom), select.querySelector('[data-new]'));
+        classes.push(data.classroom);
+      }
+      form.reset();
+      select.value = data.classroom;
+      select.onchange();
+      feedback.textContent = `${data.imported} aluno(s) importado(s) na turma ${data.classroom}.`;
+    } catch (error) {
+      feedback.textContent = error.message;
+    } finally {
+      button.disabled = false;
+    }
+  };
+}
+
 const regularGo=go;go=route=>{if(route==='/importar'){if(!allowedRoute(route))return regularGo('/');app.route=route;$('#side-nav').innerHTML=navMarkup();$('#bottom-nav').innerHTML=navMarkup(true);$('#page-title').textContent='Importar dados';$('#view').innerHTML='<div class="card"><div class="skeleton"></div></div>';return importPage().catch(showError)}return regularGo(route)};
 (async()=>{try{const u=await api('/api/auth/me');showShell(u)}catch{showLogin()}})();

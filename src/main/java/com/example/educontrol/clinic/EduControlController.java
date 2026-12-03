@@ -90,7 +90,19 @@ public class EduControlController {
     @PostMapping("/students/{id}/inactivate") public Student inactivateStudent(@PathVariable UUID id,HttpSession session){
         requireAdminOrTeacher(session); Student s=student(id); assertClass(session,s.getClassroom()); s.setActive(false); audit(session,"INATIVAR","ALUNO",s.getId().toString()); return students.saveAndFlush(s);
     }
-    @GetMapping("/classes") public List<String> classes(HttpSession session){Set<String> result=new TreeSet<>(visibleStudents(session).stream().map(Student::getClassroom).filter(Objects::nonNull).toList());if(role(session).equals("ADMIN")){settings.findById(1).map(SchoolSetting::getClassrooms).ifPresent(value->Arrays.stream(value.split(",")).map(String::trim).filter(v->!v.isBlank()).forEach(result::add));}return List.copyOf(result);}
+    @GetMapping("/classes")
+    public List<String> classes(HttpSession session) {
+        Set<String> result = new TreeSet<>(visibleStudents(session).stream()
+                .map(Student::getClassroom).filter(Objects::nonNull).toList());
+        String configured = switch (role(session)) {
+            case "ADMIN" -> settings.findById(1).map(SchoolSetting::getClassrooms).orElse("");
+            case "TEACHER" -> Objects.toString(session.getAttribute("eduClassrooms"), "");
+            default -> "";
+        };
+        Arrays.stream(configured.split(",")).map(String::trim).filter(c -> !c.isEmpty()).forEach(result::add);
+        return List.copyOf(result);
+    }
+
 
     @GetMapping("/attendance") public Map<String,Object> getAttendance(@RequestParam String classroom,@RequestParam LocalDate date,HttpSession session){
         assertClass(session,classroom); List<Student> roster=students.findAll().stream().filter(Student::isActive).filter(s->classroom.equals(s.getClassroom())).sorted(Comparator.comparing(Student::getName)).toList();
@@ -136,12 +148,7 @@ public class EduControlController {
         requireAdminOrTeacher(session);
         String permitted = settings.findById(1).map(SchoolSetting::getMealTypes)
                 .orElse("LANCHE_MANHA,ALMOCO,LANCHE_TARDE");
-        Set<String> classrooms = new TreeSet<>(classes(session));
-        if ("TEACHER".equals(role(session))) {
-            Arrays.stream(Objects.toString(session.getAttribute("eduClassrooms"), "").split(","))
-                    .map(String::trim).filter(name -> !name.isBlank()).forEach(classrooms::add);
-        }
-        return Map.of("classes", List.copyOf(classrooms), "types", Arrays.stream(permitted.split(","))
+        return Map.of("classes", classes(session), "types", Arrays.stream(permitted.split(","))
                 .map(String::trim).filter(type -> !type.isBlank()).distinct().toList());
     }
 
@@ -232,24 +239,24 @@ public class EduControlController {
     }
 
     @PostMapping(value="/import", consumes=MediaType.MULTIPART_FORM_DATA_VALUE)
-    @Transactional
+    @Transactional(rollbackFor = IOException.class)
     public Map<String,Object> importStudents(@RequestParam("file") MultipartFile file,
             @RequestParam String classroom, HttpSession session) throws IOException {
         requireAdminOrTeacher(session);
         if (file==null||file.isEmpty()) bad("Selecione uma planilha Excel .xlsx");
-        String target=Objects.toString(classroom,"").trim();
-        if (target.isBlank()) bad("Informe a turma que receberá os alunos");
-        boolean classExists=students.findAll().stream().anyMatch(s->target.equalsIgnoreCase(s.getClassroom()))
-                || settings.findById(1).map(SchoolSetting::getClassrooms).stream()
-                .flatMap(value->Arrays.stream(value.split(","))).map(String::trim).anyMatch(target::equalsIgnoreCase);
-        if (!classExists) {
+        String requested = classroom.trim();
+        if (requested.isEmpty() || requested.length() > 255 || requested.contains(","))
+            bad("Informe um nome de turma de até 255 caracteres, sem vírgula.");
+        Optional<String> existing = classes(session).stream().filter(requested::equalsIgnoreCase).findFirst();
+        String target = existing.orElse(requested);
+        assertClass(session, target);
+        if (existing.isEmpty()) {
             requireRole(session,"ADMIN");
             SchoolSetting school=settings.findById(1).orElseGet(SchoolSetting::new);
             String current=Objects.toString(school.getClassrooms(),"").trim();
             school.setClassrooms(current.isBlank()?target:current+","+target);
             settings.save(school);
         }
-        assertClass(session,target);
         List<Map<String,Object>> rows;
         Set<String> acceptedHeaders = Set.of("nome", "aluno", "turno", "periodo",
                 "restricoes alimentares", "restricoes", "alergias");

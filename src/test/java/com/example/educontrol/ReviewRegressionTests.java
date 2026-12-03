@@ -32,6 +32,28 @@ class ReviewRegressionTests {
     @Autowired JsonMapper json;
 
     @Test
+    void sampleWorkbookImportsIntoChosenClassAndRejectsDuplicates() throws Exception {
+        var teacher = login("professor");
+        try (var stream = getClass().getResourceAsStream("/static/Alunos_Ficticios_Teste.xlsx")) {
+            var file = new org.springframework.mock.web.MockMultipartFile("file", "alunos.xlsx",
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", stream);
+            java.util.function.Function<String, org.springframework.test.web.servlet.RequestBuilder> upload = classroom ->
+                    multipart("/api/import").file(file).param("classroom", classroom).session(teacher)
+                            .header("X-CSRF-TOKEN", teacher.getAttribute("csrfToken"));
+            mvc.perform(upload.apply("Turma sem vínculo")).andExpect(status().isForbidden());
+            mvc.perform(upload.apply("a1")).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.classroom").value("A1")).andExpect(jsonPath("$.imported").value(6));
+            mvc.perform(upload.apply("A1")).andExpect(status().isBadRequest());
+            mvc.perform(get("/api/students").session(teacher).param("classroom","A1").param("q","Teste Aurora"))
+                    .andExpect(jsonPath("$.length()").value(1));
+            var admin = login("admin");
+            mvc.perform(multipart("/api/import").file(file).param("classroom","Turma Exemplo")
+                    .session(admin).header("X-CSRF-TOKEN", admin.getAttribute("csrfToken")))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.classroom").value("Turma Exemplo"));
+        }
+    }
+
+    @Test
     void deactivationRevokesAnExistingSession() throws Exception {
         MockHttpSession teacher = login("professor");
         MockHttpSession admin = login("admin");
